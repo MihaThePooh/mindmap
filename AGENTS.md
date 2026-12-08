@@ -17,7 +17,7 @@
 - Header/menu follow the existing applications: compact bordered burger, title, actionable save status, top sheet with handle-only dismiss and native body scrolling. Local save status must not imply account synchronization.
 - No breadcrumb row or on-canvas instructional hint (removed by user request).
 
-- No application zoom controls or zoom behavior. Drag/wheel pan the virtual field; repeated grid and all topic circles share the same displacement, including the foreground parent. Grid is unbounded and must move during focus travel too.
+- Pinch zoom opens a complete-map overview (explicit user request, 08.12). Keep all ancestors and branches present. No application zoom buttons. Drag/wheel pan the virtual field; repeated grid and all topic circles share the same displacement, including the foreground parent. Grid is unbounded and must move during focus travel too.
 - Clip every visible straight connection to the radii of both endpoint circles in every animation frame; never draw center-to-center through semi-transparent nodes.
 - Corner foreground circles expose approximately half the viewport width; title is printed directly on the circle, closer to the corner, without a separate plaque. If the circle is panned completely offscreen, its caption must leave too.
 
@@ -39,3 +39,5 @@
 - Clear edits the notebook draft; Save commits it. Keep Save right-aligned, textarea auto-sized with a capped scroll area, and backdrop dismissal free of implicit saves. Reset Placement affects only the selected topic in the current view. Test initial layout with the note shortcut on short viewports.
 
 - Derive entry headings from saved relative placements (including a moved parent), falling back to automatic slots only when no override exists. Rotate cached automatic child angles when a heading changes; preserve manual placements. Test drag → enter → return → reload in all four quadrants, including revisiting an already cached child view.
+
+- A manifest under an installed Hub scope cannot prove separate installation. The app lives on the bare-domain origin, outside the installed Hub origin. Test the authenticated cross-origin local-data handoff and preserve conflicting preview maps; leave the Hub source untouched. Never claim headless browser checks prove native Android installation.

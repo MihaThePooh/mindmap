@@ -105,3 +105,5 @@ dialog:not(#drawer){position:fixed;inset:auto;left:50%;top:calc(var(--visible-to
 #canvas,#nodes,#context,#note-preview,.node,.node *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 #context *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+.overview-node{font:13px/1.2 Georgia,serif;padding:8px;overflow-wrap:anywhere;transform-origin:center;border-radius:50%;}

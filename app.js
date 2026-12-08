@@ -1,18 +1,23 @@
-import './install.js?v=12';
-import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=12';
-import {createScene} from './scene.js?v=12';
-import {attachSwipe} from './swipe-sheet.js?v=12';
+import {importHubMaps} from './migration.js?v=13';
+await importHubMaps();
+import {createOverview} from './overview.js?v=13';
+import './install.js?v=13';
+import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=13';
+import {createScene} from './scene.js?v=13';
+import {attachSwipe} from './swipe-sheet.js?v=13';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
+if(status.dataset.migration==='pending')status.textContent='Карты хаба не загружены · обнови страницу';
 let history=[],pan={x:0,y:0},contextId=null,job=null;
 const current=()=>data.maps.find(m=>m.id===data.currentMap);
 const scene=createScene({getMap:current,bindNode,element});
-function save(){try{if(loadError)throw Error('Сохранение недоступно: сначала скачай копию');localStorage.setItem(key,JSON.stringify(data));status.textContent='Сохранено на устройстве';return true}catch{status.textContent='Не сохранено · скачай копию';return false}}
+const overview=createOverview({canvas:$('#canvas'),getMap:current,onSelect:id=>focus(id)});
+function save(){try{if(loadError)throw Error('Сохранение недоступно: сначала скачай копию');localStorage.setItem(key,JSON.stringify(data));status.textContent=status.dataset.migration==='pending'?'Сохранено здесь · перенос из хаба ожидается':'Сохранено на устройстве';return true}catch{status.textContent='Не сохранено · скачай копию';return false}}
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
-function focus(id,remember=true){if(scene.busy)return;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
+function focus(id,remember=true){if(scene.busy)return;if(overview.active){overview.exit();scene.reset()}const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
 function render(animate=false){
  const m=current(),n=m.nodes.find(v=>v.id===m.focus);
- refreshNote();scene.render({animate,pan});
+ refreshNote();if(overview.active)overview.render();else scene.render({animate,pan});
 
 }
 let readingId=null;
@@ -54,11 +59,34 @@ $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current()
  if(action==='newmap'){const mapid=uid(),root=uid();data.maps.push({id:mapid,title:value,root,focus:root,nodes:[{id:root,title:value,parent:null,note:''}],links:[]});data.currentMap=mapid;history=[]}
  if(action==='mapname'){m.title=value;m.nodes.find(t=>t.id===m.root).title=value;}validate(data);if(!save())throw Error('Не удалось сохранить на устройстве. Текст остаётся в форме — скачай копию карт.');$('#dialog').close();render(true);if(action==='note')showNote(id);
  }catch(err){$('#form-error').textContent=err.message}};
-$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};scene.reset();save();$('#drawer').close();render()};const rename=element('button','Название','rename-map');rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};row.append(b,rename);list.append(row)}$('#drawer').showModal()};$('#close-menu').onclick=()=>$('#drawer').close();$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
+$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};overview.exit();scene.reset();save();$('#drawer').close();render()};const rename=element('button','Название','rename-map');rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};row.append(b,rename);list.append(row)}$('#drawer').showModal()};$('#close-menu').onclick=()=>$('#drawer').close();$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
 $('#export').onclick=()=>{const blob=new Blob([loadError&&failedRaw?failedRaw:JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download='mindmaps-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;localStorage.setItem(key,JSON.stringify(next));data=next;loadError=false;history=[];scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
 $('#home').onclick=()=>focus(current().root);
 const canvas=$('#canvas');let drag=null,suppressGestureClick=false;
+const pointers=new Map();let pinch=null,overviewTap=null;
+const midpoint=()=>{const [a,b]=[...pointers.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};
+canvas.addEventListener('pointerdown',e=>{
+ if((e.pointerType!=='touch'&&!overview.active)||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===2){
+  if(drag){clearTimeout(drag.timer);if(drag.mode==='node')current().positions=JSON.parse(drag.before);drag=null;delete canvas.dataset.dragNode}
+  hideContext();if(!overview.active){scene.reset();overview.enter()}pinch=midpoint();overviewTap=null;
+ }
+ if(overview.active){canvas.setPointerCapture(e.pointerId);e.preventDefault();e.stopImmediatePropagation();if(pointers.size===1)overviewTap={id:e.target.closest('.node')?.dataset.id,x:e.clientX,y:e.clientY,moved:false}}
+},true);
+canvas.addEventListener('pointermove',e=>{
+ if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!overview.active)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(pointers.size===2){const next=midpoint();if(pinch&&pinch.d>0)overview.zoom(next.d/pinch.d,pinch,next);pinch=next}
+ else {overview.pan(e.clientX-old.x,e.clientY-old.y);if(overviewTap&&Math.hypot(e.clientX-overviewTap.x,e.clientY-overviewTap.y)>8)overviewTap.moved=true}
+},true);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{
+ if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!overview.active)return;
+ e.stopImmediatePropagation();suppressGestureClick=true;
+ if(overviewTap&&!overviewTap.moved&&type==='pointerup'&&overviewTap.id){const id=overviewTap.id;overviewTap=null;focus(id)}
+ pinch=null;overviewTap=null;
+},true);
 document.addEventListener('pointerdown',()=>{suppressGestureClick=false},true);
 document.addEventListener('click',e=>{if(suppressGestureClick){suppressGestureClick=false;e.preventDefault();e.stopImmediatePropagation()}},true);
 canvas.addEventListener('pointerdown',e=>{
@@ -86,7 +114,7 @@ function endPointer(e){
  }else if(done.mode==='tap'&&e.type==='pointerup')activateNode(done.node);
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,endPointer);
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(scene.busy)return;pan={x:pan.x-e.deltaX,y:pan.y-e.deltaY};render()},{passive:false});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy){resize=setTimeout(settle,80);return}render()},80)});render();
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(scene.busy)return;if(overview.active){if(e.ctrlKey)overview.zoom(Math.exp(-e.deltaY*.01),{x:e.clientX,y:e.clientY},{x:e.clientX,y:e.clientY});else overview.pan(-e.deltaX,-e.deltaY);return;}pan={x:pan.x-e.deltaX,y:pan.y-e.deltaY};render()},{passive:false});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy){resize=setTimeout(settle,80);return}render()},80)});render();
 
 // Use the same handle-only sheet gesture as the other applications.
 const drawer=$('#drawer');

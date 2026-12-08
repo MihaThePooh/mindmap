@@ -1,4 +1,4 @@
-import {branchAngle} from './model.js?v=12';
+import {branchAngle} from './model.js?v=13';
 // A topic is a depth layer: entering enlarges its parent into the foreground;
 // returning shrinks that foreground and gathers the old neighborhood from outside.
 export function createScene({getMap,bindNode,element}){
