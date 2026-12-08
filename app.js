@@ -1,7 +1,7 @@
-import './install.js?v=9';
-import {fresh,validate,uid,move,path} from './model.js';
-import {createScene} from './scene.js?v=9';
-import {attachSwipe} from './swipe-sheet.js?v=9';
+import './install.js?v=10';
+import {fresh,validate,uid,move,path} from './model.js?v=10';
+import {createScene} from './scene.js?v=10';
+import {attachSwipe} from './swipe-sheet.js?v=10';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 let history=[],pan={x:0,y:0},contextId=null,job=null;
@@ -12,41 +12,80 @@ function element(tag,text,cls){const n=document.createElement(tag);if(text!==und
 function focus(id,remember=true){if(scene.busy)return;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
 function render(animate=false){
  const m=current(),n=m.nodes.find(v=>v.id===m.focus);
- scene.render({animate,pan});
+ refreshNote();scene.render({animate,pan});
 
 }
-function bindNode(b,id){let timer=null,held=false,start=null;
- b.addEventListener('pointerdown',e=>{if(e.button!==0)return;start={x:e.clientX,y:e.clientY};held=false;if(id!=='+')timer=setTimeout(()=>{held=true;openContext(id,b)},520)});
- b.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10){clearTimeout(timer);held=true}});
- for(const name of ['pointerup','pointercancel','pointerleave'])b.addEventListener(name,()=>clearTimeout(timer));
- b.onclick=()=>{if(held){held=false;return}if(id==='+')edit('add',current().focus);else if(id===current().focus)openContext(id,b);else focus(id)};
- b.oncontextmenu=e=>{e.preventDefault();clearTimeout(timer);openContext(id,b)};
+let readingId=null;
+function activateNode(id){if(scene.busy)return;hideContext();if(id===current().focus)showNote(id);else focus(id)}
+function bindNode(b,id){
+ b.onclick=e=>{if(e.detail===0)activateNode(id)};
+ b.oncontextmenu=e=>{e.preventDefault();if(!scene.busy)openContext(id,b)};
 }
-function openContext(id,b){if(id==='+')return;contextId=id;const r=b.getBoundingClientRect(),box=$('#context');box.hidden=false;box.style.left=Math.max(12,Math.min(innerWidth-box.offsetWidth-12,r.left+r.width/2-box.offsetWidth/2))+'px';box.style.top=Math.max(90,Math.min(innerHeight-box.offsetHeight-12,r.bottom+10))+'px'}
+function refreshNote(){const n=current().nodes.find(n=>n.id===current().focus),box=$('#note-preview');box.hidden=!n.note;$('#note-preview-title').textContent=n.title;$('#note-preview-text').textContent=n.note}
+function showNote(id){const n=current().nodes.find(n=>n.id===id);if(!n)return;hideContext();readingId=id;$('#note-title').textContent=n.title;$('#note-body').textContent=n.note||'Здесь пока нет конспекта. Запиши, что означает тема, где применяется и что важно запомнить.';$('#edit-note').textContent=n.note?'Редактировать конспект':'Написать конспект';$('#note-panel').showModal()}
+$('#read-note').onclick=()=>showNote(current().focus);$('#close-note').onclick=()=>$('#note-panel').close();$('#edit-note').onclick=()=>{$('#note-panel').close();edit('note',readingId)};
+function openContext(id,b){
+ contextId=id;const r=b.getBoundingClientRect(),box=$('#context'),v=window.visualViewport;
+ const source={x:r.x+r.width/2,y:r.y+r.height/2},height=v?.height||innerHeight,top=v?.offsetTop||0;
+ const x=Math.max(112,Math.min(innerWidth-112,source.x)),y=Math.max(Math.max(top+112,document.querySelector('header').getBoundingClientRect().bottom+112),Math.min(top+height-112,source.y));
+ box.hidden=false;box.style.left=x+'px';box.style.top=y+'px';
+ for(const [i,button] of [...box.querySelectorAll('button')].entries()){
+  const angle=-Math.PI/2+i*Math.PI/3;button.setAttribute('role','menuitem');
+  button.style.setProperty('--action-x',Math.cos(angle)*80+'px');button.style.setProperty('--action-y',Math.sin(angle)*80+'px');
+  button.style.setProperty('--origin-x',source.x-x+'px');button.style.setProperty('--origin-y',source.y-y+'px');button.style.animationDelay=i*30+'ms';
+ }
+}
 function hideContext(){$('#context').hidden=true;contextId=null}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context,.node'))hideContext()});document.addEventListener('keydown',e=>{if(e.key==='Escape')hideContext()});
 for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
 function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#form-error').textContent='';$('#submit').textContent=action==='link'?'Связать':action==='add'?'Добавить':'Сохранить';
- const titles={add:'Новая тема',rename:'Название темы',note:'Заметка к теме',move:'Перенести ветвь',link:'Связать с темой',newmap:'Новая карта',mapname:'Название карты'};$('#dialog-title').textContent=titles[action];
+ const titles={add:'Новая тема',rename:'Название темы',note:'Конспект темы',move:'Перенести ветвь',link:'Связать с темой',newmap:'Новая карта',mapname:'Название карты'};$('#dialog-title').textContent=titles[action];
  const label=element('label',action==='note'?n.title:action==='add'?'Связь с темой «'+n.title+'»':action==='move'?'Новая родительская тема':action==='link'?'Дополнительная связь':'Название');label.htmlFor='value';fields.append(label);let input;
  if(action==='move'||action==='link'){input=element('select');for(const v of m.nodes.filter(v=>v.id!==id)){const o=element('option',path(m,v.id).map(t=>t.title).join(' › '));o.value=v.id;input.append(o)}if(action==='move'&&n.parent)input.value=n.parent;fields.append(element('p',action==='move'?'Все дочерние темы переедут вместе с ветвью.':'Дополнительная связь не меняет положение темы в основной ветви.'))}
  else{input=element(action==='note'?'textarea':'input');input.maxLength=action==='note'?20000:120;input.value=action==='note'?n.note:action==='rename'?n.title:action==='mapname'?m.title:'';if(action!=='note')input.required=true;input.placeholder=action==='add'?'Например, электроды':''}
- input.id='value';fields.append(input);$('#dialog').showModal();setTimeout(()=>input.focus(),30);
+ if(action==='note')input.placeholder='Что это такое, где применяется, важные мысли…';input.id='value';fields.append(input);$('#dialog').showModal();setTimeout(()=>input.focus(),30);
 }
 $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current(),n=m.nodes.find(v=>v.id===id),value=$('#value').value.trim();if(!value&&action!=='note')throw Error('Введи название');
  if(action==='add'){m.nodes.push({id:uid(),title:value,parent:id,note:''});m.focus=id}
  if(action==='rename'){n.title=value;if(n.id===m.root)m.title=value}
- if(action==='note')n.note=value;
+ if(action==='note')n.note=$('#value').value;
  if(action==='move'){move(m,id,value);scene.reset();}
  if(action==='link'){if(m.links.some(l=>l.includes(id)&&l.includes(value))||n.parent===value||m.nodes.find(t=>t.id===value).parent===id)throw Error('Эти темы уже связаны');m.links.push([id,value])}
  if(action==='newmap'){const mapid=uid(),root=uid();data.maps.push({id:mapid,title:value,root,focus:root,nodes:[{id:root,title:value,parent:null,note:''}],links:[]});data.currentMap=mapid;history=[]}
- if(action==='mapname'){m.title=value;m.nodes.find(t=>t.id===m.root).title=value;}validate(data);save();$('#dialog').close();render(true);
+ if(action==='mapname'){m.title=value;m.nodes.find(t=>t.id===m.root).title=value;}validate(data);if(!save())throw Error('Не удалось сохранить на устройстве. Текст остаётся в форме — скачай копию карт.');$('#dialog').close();render(true);if(action==='note')showNote(id);
  }catch(err){$('#form-error').textContent=err.message}};
 $('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};scene.reset();save();$('#drawer').close();render()};const rename=element('button','Название','rename-map');rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};row.append(b,rename);list.append(row)}$('#drawer').showModal()};$('#close-menu').onclick=()=>$('#drawer').close();$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
 $('#export').onclick=()=>{const blob=new Blob([loadError&&failedRaw?failedRaw:JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download='mindmaps-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;localStorage.setItem(key,JSON.stringify(next));data=next;loadError=false;history=[];scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
 $('#home').onclick=()=>focus(current().root);
-const canvas=$('#canvas');let drag=null;canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary||scene.busy||e.target.closest('.node,button'))return;hideContext();drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan}};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;pan={x:drag.pan.x+e.clientX-drag.x,y:drag.pan.y+e.clientY-drag.y};render()});for(const type of ['pointerup','pointercancel'])canvas.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null});
+const canvas=$('#canvas');let drag=null,suppressGestureClick=false;
+document.addEventListener('pointerdown',()=>{suppressGestureClick=false},true);
+document.addEventListener('click',e=>{if(suppressGestureClick){suppressGestureClick=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+canvas.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
+ const b=e.target.closest('.node');hideContext();
+ const rect=b?.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan},node:b?.dataset.id,mode:b?'tap':'pan',timer:null,offset:rect?{x:e.clientX-rect.x-rect.width/2,y:e.clientY-rect.y-rect.height/2}:null,before:JSON.stringify(current().positions||{})};
+ if(b)drag.timer=setTimeout(()=>{if(!drag)return;drag.mode='held';openContext(drag.node,document.querySelector('.node[data-id="'+CSS.escape(drag.node)+'"]'))},520);
+ canvas.setPointerCapture(e.pointerId);e.preventDefault();
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.pointer)return;const distance=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);
+ if(drag.mode==='tap'&&distance>10){clearTimeout(drag.timer);drag.mode='pan'}
+ if(drag.mode==='held'&&distance>8){hideContext();drag.mode='node';canvas.dataset.dragNode=drag.node}
+ if(drag.mode==='node'){
+  if(loadError){status.textContent='Ошибка чтения · скачай копию';return}
+  if(!scene.place(drag.node,e.clientX-drag.offset.x,e.clientY-drag.offset.y)){drag.mode='pan';delete canvas.dataset.dragNode}
+ }
+ if(drag.mode==='pan'){pan={x:drag.pan.x+e.clientX-drag.x,y:drag.pan.y+e.clientY-drag.y};render()}
+});
+function endPointer(e){
+ if(!drag||e.pointerId!==drag.pointer)return;const done=drag;drag=null;suppressGestureClick=true;setTimeout(()=>{suppressGestureClick=false},350);clearTimeout(done.timer);delete canvas.dataset.dragNode;
+ if(done.mode==='node'){
+  if(e.type==='pointercancel')current().positions=JSON.parse(done.before);else{validate(data);save()}
+  render();
+ }else if(done.mode==='tap'&&e.type==='pointerup')activateNode(done.node);
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,endPointer);
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(scene.busy)return;pan={x:pan.x-e.deltaX,y:pan.y-e.deltaY};render()},{passive:false});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy){resize=setTimeout(settle,80);return}render()},80)});render();
 
 // Use the same handle-only sheet gesture as the other applications.
@@ -58,5 +97,6 @@ function showStatus(){drawer.close();$('#status-detail').textContent=status.text
 $('#save-status').onclick=showStatus;$('#menu-status').onclick=showStatus;$('#close-status').onclick=()=>{$('#status-panel').close();$('#save-status').focus()};$('#status-export').onclick=()=>$('#export').click();
 
 // Keep fixed controls inside the visual viewport, including browser/PWA insets.
-function syncViewport(){const v=window.visualViewport;document.documentElement.style.setProperty('--visible-height',(v?.height||innerHeight)+'px');document.documentElement.style.setProperty('--visible-bottom',((v?.offsetTop||0)+(v?.height||innerHeight))+'px')}
+let viewportSize='';
+function syncViewport(){const v=window.visualViewport;const size=innerWidth+'x'+(v?.height||innerHeight);if(viewportSize&&viewportSize!==size){clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy||drag){resize=setTimeout(settle,80);return}render()},80)}viewportSize=size;document.documentElement.style.setProperty('--visible-top',(v?.offsetTop||0)+'px');document.documentElement.style.setProperty('--visible-height',(v?.height||innerHeight)+'px');document.documentElement.style.setProperty('--visible-bottom',((v?.offsetTop||0)+(v?.height||innerHeight))+'px')}
 syncViewport();window.visualViewport?.addEventListener('resize',syncViewport);window.visualViewport?.addEventListener('scroll',syncViewport);window.addEventListener('resize',syncViewport);

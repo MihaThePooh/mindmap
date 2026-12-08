@@ -61,3 +61,38 @@ header{height:calc(48px + env(safe-area-inset-top));min-height:calc(48px + env(s
 body{height:var(--visible-height,100dvh)}
 .canvas-tools{position:fixed;left:calc(16px + env(safe-area-inset-left));top:calc(var(--visible-bottom,100dvh) - 70px - env(safe-area-inset-bottom));bottom:auto}
 button,a{-webkit-tap-highlight-color:transparent}
+
+/* Hold actions grow from the topic; moving the held topic starts a drag. */
+#context{width:1px;height:1px;padding:0;display:block;border:0;background:transparent;box-shadow:none;border-radius:0;z-index:12}
+#context[hidden]{display:none}
+#context button{position:absolute;left:0;top:0;width:62px;height:62px;min-height:0;margin:-31px;border:1px solid #c7d7c9;border-radius:50%;background:#fafcf8;box-shadow:0 3px 14px #263d3024;font:11px/1.2 system-ui;transform:translate(var(--action-x),var(--action-y));animation:topic-action .22s cubic-bezier(.2,.8,.2,1) both}
+#context button:last-child{background:#e8f0e8;color:#52675a}
+@keyframes topic-action{from{transform:translate(var(--origin-x),var(--origin-y)) scale(.25);opacity:0}to{transform:translate(var(--action-x),var(--action-y)) scale(1);opacity:1}}
+.node.dragging{z-index:6;box-shadow:0 8px 25px #256f6240;border-color:#256f62;cursor:grabbing}
+#note-preview{position:fixed;right:14px;bottom:auto;top:calc(var(--visible-bottom,100dvh) - 154px - env(safe-area-inset-bottom));width:min(330px,calc(100% - 104px));z-index:5}
+#note-preview[hidden]{display:none}
+#read-note{display:block;width:100%;padding:12px 14px;text-align:left;background:#fafcf8f5;border:1px solid #cfddcf;border-radius:16px;box-shadow:0 4px 18px #26452f0a}
+#note-preview-title{display:block;font:500 14px Georgia;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#note-preview-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;font:12px/1.45 system-ui;color:#52675a;margin:5px 0}
+.read-label{font:11px system-ui;color:#256f62}
+#note-body{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.6 system-ui;padding:8px 0 22px;min-height:80px}
+/* Dialog bounds follow the visual viewport while the software keyboard is open. */
+dialog:not(#drawer){position:fixed;inset:auto;left:50%;top:calc(var(--visible-top,0px) + 12px);transform:translateX(-50%);margin:0;width:min(460px,calc(100% - 24px));max-height:calc(var(--visible-height,100dvh) - 24px);padding:16px 18px;border-radius:22px;overflow:auto}
+#dialog{display:flex;flex-direction:column;overflow:hidden}
+#dialog:not([open]){display:none}
+#form{display:flex;flex-direction:column;min-height:0;max-height:calc(var(--visible-height,100dvh) - 60px)}
+#fields{min-height:0;overflow:auto;overscroll-behavior:contain}
+#dialog .dialog-head,#dialog #submit,#dialog .sheet-grip,#form-error{flex-shrink:0}
+#dialog #submit{position:sticky;bottom:0;min-height:44px}
+#dialog textarea{min-height:100px;height:clamp(100px,28vh,240px);margin-bottom:6px}
+@media(prefers-reduced-motion:reduce){#context button{animation:none}}
+#note-panel[open]{display:flex;flex-direction:column}
+#note-panel .dialog-head,#edit-note{flex-shrink:0}
+#note-panel #note-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.node{-webkit-touch-callout:none}
+/* A compact reading shortcut leaves the foreground parent and Home unobscured. */
+#note-preview{top:calc(var(--visible-top,0px) + 56px + env(safe-area-inset-top));left:14px;right:auto;width:min(420px,calc(100% - 28px))}
+#read-note{position:relative;padding:9px 12px}
+#note-preview-title{font:500 13px/15px Georgia;padding-right:98px}
+#note-preview-text{-webkit-line-clamp:1;font-size:12px;line-height:16px;margin:4px 0 0}
+.read-label{position:absolute;right:12px;top:10px;font-size:10px}

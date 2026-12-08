@@ -29,3 +29,8 @@
 - Caption geometry must use the same renderer in travel, reveal, idle and pan; no clone-to-original hand-off. Panning must translate every caption by exactly the field delta and preserve node/text colors. Test the final animated frame against idle, not just visibility.
 - Keep Home inside the visual viewport with safe-area spacing; test changing visual viewport height separately from layout viewport height.
 - PWA scope/id and cache namespace must be separate from the hub. Never delete caches outside mindmap-v*. Verify an already-installed hub worker upgrade while this app is cached and controlled by its own worker. Native install prompting requires a tap; opening inside the hub PWA is not proof this app is installed.
+
+- A short tap on the focused topic reads its note; a short tap must never open the action menu. Existing note data is the notebook text, rendered with textContent, not HTML. Show a reading shortcut when the focused topic has a note.
+- Hold without movement opens circular actions. Movement after holding drags a topic; movement before holding pans the field. Suppress the synthetic click following a handled pointer release so it cannot select a newly appeared action. Pointer cancellation restores the pre-drag placement.
+- Preserve optional per-map/per-view positions through navigation, reload and JSON round trips. Validate finite bounded coordinates and IDs; use own-property checks for imported identifiers.
+- Dialog bounds and Save follow visualViewport while the keyboard is open. Re-layout the field when the visual viewport restores; test note and rename workflows through keyboard shrink/restore, not just modal appearance.

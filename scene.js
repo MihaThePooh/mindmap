@@ -2,7 +2,7 @@
 // returning shrinks that foreground and gathers the old neighborhood from outside.
 export function createScene({getMap,bindNode,element}){
  const canvas=document.querySelector('#canvas'),nodeLayer=document.querySelector('#nodes'),edgeLayer=document.querySelector('#edges');
- let mapId=null,layouts=new Map(),points=new Map(),view=null,raf=0,generation=0,busy=false,fieldPositions=new Map(),fieldOffset={x:0,y:0},labelPoses=new Map();
+ let mapId=null,layouts=new Map(),points=new Map(),view=null,raf=0,generation=0,busy=false,fieldPositions=new Map(),fieldOffset={x:0,y:0},labelPoses=new Map(),geometry=null;
  const textMeasure=document.createElement('canvas').getContext('2d');
  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
  function reset(){cancelAnimationFrame(raf);generation++;labelPoses.clear();layouts.clear();points.clear();fieldPositions.clear();fieldOffset={x:0,y:0};view=null;mapId=null;busy=false;canvas.setAttribute('aria-busy','false')}
@@ -48,6 +48,8 @@ export function createScene({getMap,bindNode,element}){
   const targets=new Map([[n.id,{x:cx,y:cy,d:activeSize,opacity:1}]]);
   if(parent)targets.set(parent.id,foreground);
   for(const v of neighbors){const a=angles.get(v.id);targets.set(v.id,{x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a),d:normalSize,opacity:1})}
+  for(const [id,p] of targets){const items=m.positions&&Object.hasOwn(m.positions,n.id)?m.positions[n.id]:null,saved=items&&Object.hasOwn(items,id)?items[id]:null;if(saved&&id!==parent?.id){p.x=cx+saved.x*rx;p.y=cy+saved.y*ry}}
+  geometry={bounds,cx,cy,rx,ry,pan:{...pan},parent:parent?.id};
   const old=new Map(points),navigating=Boolean(animate&&previous&&!reduced()&&(previous!==n.id||[...targets].some(([id,p])=>{const a=old.get(id);return !a||Math.hypot(a.x-p.x,a.y-p.y)>.5})));
   const oldLabels=new Map(labelPoses);
   const travelMs=468,revealMs=312,selectedStart=old.get(n.id)||(back?foreground:{x:cx,y:cy-ry,d:normalSize,opacity:1});
@@ -63,7 +65,7 @@ export function createScene({getMap,bindNode,element}){
    textMeasure.font='500 10px Georgia';let row='';const rows=[];
    for(const word of topic.title.split(/\s+/)){const next=row?row+' '+word:word;if(row&&textMeasure.measureText(next).width>60){rows.push(row);row=word}else row=next}if(row)rows.push(row);
    for(const [i,row] of rows.entries())title.append(element('span',row+(i<rows.length-1?' ':''),'title-row'));caption.append(title);b.append(caption);
-   const count=children(m,id).length,sub=element('small',id===n.id?'Текущая тема':id===n.parent?'Назад':count?count+' '+(count===1?'связь':count<=4?'связи':'связей'):topic.note?'Есть заметка':'');if(sub.textContent)caption.append(sub);
+   const count=children(m,id).length,sub=element('small',id===n.id?'Конспект':id===n.parent?'Назад':topic.note?'Есть конспект':count?count+' '+(count===1?'связь':count<=4?'связи':'связей'):topic.note?'Есть заметка':'');if(sub.textContent)caption.append(sub);
    b.dataset.rows=rows.length;b.dataset.id=id;b.setAttribute('aria-label',topic.title);bindNode(b,id);nodes.set(id,b);nodeLayer.append(b);
   }
   const edges=[],pairs=new Set();
@@ -98,8 +100,9 @@ export function createScene({getMap,bindNode,element}){
      if(Math.abs(x-baseCx)>20)x=x<baseCx?12+width/2:bounds.width-12-width/2;
      else y=baseCy+(y<baseCy?-1:1)*(activeSize/2+height/2+12);
     }
-    const tools=canvas.querySelector('.canvas-tools').getBoundingClientRect(),left=tools.left-bounds.left,top=tools.top-bounds.top;
-    if(x+width/2>left-8&&x-width/2<left+tools.width+8&&y+height/2>top-8&&y-height/2<top+tools.height+8)y=top-height/2-12;
+    for(const obstacle of [canvas.querySelector('.canvas-tools'),document.querySelector('#note-preview')].filter(el=>el&&!el.hidden)){const tools=obstacle.getBoundingClientRect(),left=tools.left-bounds.left,top=tools.top-bounds.top;
+     if(x+width/2>left-8&&x-width/2<left+tools.width+8&&y+height/2>top-8&&y-height/2<top+tools.height+8)y=top<baseCy?top+tools.height+height/2+12:top-height/2-12;
+    }
    }
    return{x:x+pan.x,y:y+pan.y,scale,subScale};
   }
@@ -108,7 +111,7 @@ export function createScene({getMap,bindNode,element}){
    points=shown;const currentLabels=new Map();
    for(const [id,b] of nodes){const p=shown.get(id);if(!p)continue;
     b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--diameter',p.d+'px');b.style.opacity=p.opacity;b.style.pointerEvents=busy?'none':'';
-    b.classList.toggle('foreground',id===parent?.id);
+    b.classList.toggle('foreground',id===parent?.id);b.classList.toggle('dragging',canvas.dataset.dragNode===id);
     const from=oldLabels.get(id),to=endLabels.get(id),oldPoint=old.get(id),target=targets.get(id),v=metrics.get(id);
     let label=to||from;
     if(navigating&&from&&oldPoint){
@@ -159,5 +162,12 @@ export function createScene({getMap,bindNode,element}){
    if(elapsed<travelMs+revealMs)raf=requestAnimationFrame(frame);else finish();
   }frame(start);
  }
- return{render,reset,get busy(){return busy}};
+ function place(id,screenX,screenY){
+  if(busy||!geometry||id===geometry.parent)return false;
+  const m=getMap();if(!points.has(id))return false;
+  if(!m.positions)m.positions=Object.create(null);if(!Object.hasOwn(m.positions,view))Object.defineProperty(m.positions,view,{value:Object.create(null),writable:true,enumerable:true,configurable:true});
+  Object.defineProperty(m.positions[view],id,{value:{x:(screenX-geometry.bounds.left-geometry.cx)/geometry.rx,y:(screenY-geometry.bounds.top-geometry.cy)/geometry.ry},writable:true,enumerable:true,configurable:true});
+  render({animate:false,pan:geometry.pan});return true;
+ }
+ return{render,reset,place,get busy(){return busy}};
 }
