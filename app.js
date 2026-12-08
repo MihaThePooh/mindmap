@@ -1,6 +1,7 @@
+import './install.js?v=9';
 import {fresh,validate,uid,move,path} from './model.js';
-import {createScene} from './scene.js?v=8';
-import {attachSwipe} from './swipe-sheet.js?v=8';
+import {createScene} from './scene.js?v=9';
+import {attachSwipe} from './swipe-sheet.js?v=9';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 let history=[],pan={x:0,y:0},contextId=null,job=null;
@@ -46,7 +47,7 @@ $('#export').onclick=()=>{const blob=new Blob([loadError&&failedRaw?failedRaw:JS
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;localStorage.setItem(key,JSON.stringify(next));data=next;loadError=false;history=[];scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
 $('#home').onclick=()=>focus(current().root);
 const canvas=$('#canvas');let drag=null;canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary||scene.busy||e.target.closest('.node,button'))return;hideContext();drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan}};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;pan={x:drag.pan.x+e.clientX-drag.x,y:drag.pan.y+e.clientY-drag.y};render()});for(const type of ['pointerup','pointercancel'])canvas.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null});
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(scene.busy)return;pan={x:pan.x-e.deltaX,y:pan.y-e.deltaY};render()},{passive:false});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>render(),80)});render();
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(scene.busy)return;pan={x:pan.x-e.deltaX,y:pan.y-e.deltaY};render()},{passive:false});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy){resize=setTimeout(settle,80);return}render()},80)});render();
 
 // Use the same handle-only sheet gesture as the other applications.
 const drawer=$('#drawer');
@@ -55,3 +56,7 @@ new MutationObserver(()=>{drawerSwipe.reset();$('#menu').setAttribute('aria-expa
 drawer.addEventListener('click',event=>{if(event.target!==drawer)return;const r=drawer.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)drawer.close()});
 function showStatus(){drawer.close();$('#status-detail').textContent=status.textContent;$('#status-panel').showModal()}
 $('#save-status').onclick=showStatus;$('#menu-status').onclick=showStatus;$('#close-status').onclick=()=>{$('#status-panel').close();$('#save-status').focus()};$('#status-export').onclick=()=>$('#export').click();
+
+// Keep fixed controls inside the visual viewport, including browser/PWA insets.
+function syncViewport(){const v=window.visualViewport;document.documentElement.style.setProperty('--visible-height',(v?.height||innerHeight)+'px');document.documentElement.style.setProperty('--visible-bottom',((v?.offsetTop||0)+(v?.height||innerHeight))+'px')}
+syncViewport();window.visualViewport?.addEventListener('resize',syncViewport);window.visualViewport?.addEventListener('scroll',syncViewport);window.addEventListener('resize',syncViewport);

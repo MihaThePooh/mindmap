@@ -50,3 +50,14 @@ header{height:calc(48px + env(safe-area-inset-top));min-height:calc(48px + env(s
 .node,.node.active,.node.foreground{font-family:Georgia,serif;font-weight:500}
 .node .node-title{display:block;-webkit-line-clamp:unset;overflow:visible;flex-shrink:0}
 .title-row{display:block;white-space:nowrap}
+
+/* A single caption renderer owns idle, pan and depth travel. */
+.node,.node.active,.node.parent,.node.foreground,.node.cross{transition:none;color:#3b5549;-webkit-tap-highlight-color:transparent;outline:none}
+.node small,.node.active small,.node.foreground small{color:#7f9285}
+.node:focus-visible{outline:2px solid #6ab29d;outline-offset:3px}
+.node .node-caption,.node.foreground .node-caption{position:absolute;max-width:none;padding:0;transform:translate(-50%,-50%);background:transparent;overflow:visible}
+.node .node-title,.node.foreground .node-title{position:absolute;left:50%;max-width:none;display:block;font:500 10px/12px Georgia,serif;transform-origin:center;overflow:visible;white-space:nowrap}
+.node small,.node.foreground small{position:absolute;left:50%;display:block;width:max-content;font:10px/12px system-ui;transform-origin:center;white-space:nowrap}
+body{height:var(--visible-height,100dvh)}
+.canvas-tools{position:fixed;left:calc(16px + env(safe-area-inset-left));top:calc(var(--visible-bottom,100dvh) - 70px - env(safe-area-inset-bottom));bottom:auto}
+button,a{-webkit-tap-highlight-color:transparent}

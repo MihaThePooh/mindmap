@@ -25,3 +25,7 @@
 - Freeze each caption's endpoint layout during travel, then interpolate position/scale. Never let animated circle widths reflow the visible title each frame; keep one continuously visible title layer with stable letterforms and word grouping; never fade a retained title through zero. Verify forward/back trajectories and actual intermediate screenshots as well as final geometry.
 
 - Current travel/reveal durations are 468/312 ms (35% shorter). Canvas tools contain only Home; navigation up remains available on the parent circle.
+
+- Caption geometry must use the same renderer in travel, reveal, idle and pan; no clone-to-original hand-off. Panning must translate every caption by exactly the field delta and preserve node/text colors. Test the final animated frame against idle, not just visibility.
+- Keep Home inside the visual viewport with safe-area spacing; test changing visual viewport height separately from layout viewport height.
+- PWA scope/id and cache namespace must be separate from the hub. Never delete caches outside mindmap-v*. Verify an already-installed hub worker upgrade while this app is cached and controlled by its own worker. Native install prompting requires a tap; opening inside the hub PWA is not proof this app is installed.

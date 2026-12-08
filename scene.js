@@ -2,22 +2,10 @@
 // returning shrinks that foreground and gathers the old neighborhood from outside.
 export function createScene({getMap,bindNode,element}){
  const canvas=document.querySelector('#canvas'),nodeLayer=document.querySelector('#nodes'),edgeLayer=document.querySelector('#edges');
- let mapId=null,layouts=new Map(),points=new Map(),view=null,raf=0,generation=0,busy=false,fieldPositions=new Map(),fieldOffset={x:0,y:0};
- // Freeze endpoint text layouts; interpolate their geometry instead of reflowing
- // words and changing font families on every diameter update.
- function snapshot(button,selector='.node-caption'){
-  const source=button.querySelector(selector);if(!source)return null;const rect=source.getBoundingClientRect(),area=canvas.getBoundingClientRect(),clone=source.cloneNode(true);
-  for(const [i,el] of [source,...source.querySelectorAll('*')].entries()){
-   const copy=[clone,...clone.querySelectorAll('*')][i],style=getComputedStyle(el);
-   for(const name of style)copy.style.setProperty(name,style.getPropertyValue(name));
-  }
-  Object.assign(clone.style,{position:'absolute',left:'0',top:'0',margin:'0',transform:'translate(-50%,-50%)',maxWidth:'none',pointerEvents:'none'});
-  clone.classList.add('motion-caption');clone.setAttribute('aria-hidden','true');
-  return{clone,x:rect.x-area.x+rect.width/2,y:rect.y-area.y+rect.height/2,font:parseFloat(getComputedStyle(source).fontSize),visible:getComputedStyle(source).visibility!=='hidden'};
- }
+ let mapId=null,layouts=new Map(),points=new Map(),view=null,raf=0,generation=0,busy=false,fieldPositions=new Map(),fieldOffset={x:0,y:0},labelPoses=new Map();
  const textMeasure=document.createElement('canvas').getContext('2d');
  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
- function reset(){cancelAnimationFrame(raf);generation++;layouts.clear();points.clear();fieldPositions.clear();fieldOffset={x:0,y:0};view=null;mapId=null;busy=false;canvas.setAttribute('aria-busy','false')}
+ function reset(){cancelAnimationFrame(raf);generation++;labelPoses.clear();layouts.clear();points.clear();fieldPositions.clear();fieldOffset={x:0,y:0};view=null;mapId=null;busy=false;canvas.setAttribute('aria-busy','false')}
  const children=(m,id)=>m.nodes.filter(n=>n.parent===id);
  function ancestor(m,a,b){let node=m.nodes.find(n=>n.id===b);while(node){if(node.id===a)return true;node=m.nodes.find(n=>n.id===node.parent)}return false}
  function render({animate,pan}){
@@ -61,7 +49,7 @@ export function createScene({getMap,bindNode,element}){
   if(parent)targets.set(parent.id,foreground);
   for(const v of neighbors){const a=angles.get(v.id);targets.set(v.id,{x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a),d:normalSize,opacity:1})}
   const old=new Map(points),navigating=Boolean(animate&&previous&&!reduced()&&(previous!==n.id||[...targets].some(([id,p])=>{const a=old.get(id);return !a||Math.hypot(a.x-p.x,a.y-p.y)>.5})));
-  const oldCaptions=new Map();if(navigating)for(const b of nodeLayer.querySelectorAll('.node'))oldCaptions.set(b.dataset.id,{title:snapshot(b,'.node-title'),small:snapshot(b,'small')});
+  const oldLabels=new Map(labelPoses);
   const travelMs=468,revealMs=312,selectedStart=old.get(n.id)||(back?foreground:{x:cx,y:cy-ry,d:normalSize,opacity:1});
   // The repeated grid has no outer edge or allocated bitmap. Its origin is
   // translated together with the field, including animated focus changes.
@@ -76,7 +64,7 @@ export function createScene({getMap,bindNode,element}){
    for(const word of topic.title.split(/\s+/)){const next=row?row+' '+word:word;if(row&&textMeasure.measureText(next).width>60){rows.push(row);row=word}else row=next}if(row)rows.push(row);
    for(const [i,row] of rows.entries())title.append(element('span',row+(i<rows.length-1?' ':''),'title-row'));caption.append(title);b.append(caption);
    const count=children(m,id).length,sub=element('small',id===n.id?'Текущая тема':id===n.parent?'Назад':count?count+' '+(count===1?'связь':count<=4?'связи':'связей'):topic.note?'Есть заметка':'');if(sub.textContent)caption.append(sub);
-   b.dataset.id=id;b.setAttribute('aria-label',topic.title);bindNode(b,id);nodes.set(id,b);nodeLayer.append(b);
+   b.dataset.rows=rows.length;b.dataset.id=id;b.setAttribute('aria-label',topic.title);bindNode(b,id);nodes.set(id,b);nodeLayer.append(b);
   }
   const edges=[],pairs=new Set();
   function edge(a,b,isCross=false){const key=[a,b].sort().join('|');if(pairs.has(key)||!nodes.has(a)||!nodes.has(b))return;pairs.add(key);const line=document.createElementNS('http://www.w3.org/2000/svg','path');if(isCross)line.classList.add('cross');line.dataset.from=a;line.dataset.to=b;edgeLayer.append(line);edges.push({a,b,line})}
@@ -84,75 +72,66 @@ export function createScene({getMap,bindNode,element}){
   if(navigating)for(const id of old.keys()){const topic=m.nodes.find(v=>v.id===id);if(topic?.parent)edge(topic.parent,id)}
   const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,d:a.d+(b.d-a.d)*t,opacity:a.opacity+(b.opacity-a.opacity)*t});
   function outside(id,target){let dx=target.x-cx,dy=target.y-cy;const factor=Math.max((bounds.width/2+normalSize)/Math.max(1,Math.abs(dx)),(bounds.height+normalSize)/Math.max(1,Math.abs(dy)));const scale=Math.min(8,Math.max(2,factor));return{x:cx+dx*scale,y:cy+dy*scale,d:normalSize,opacity:0}}
-  function draw(shown){
-   points=shown;for(const [id,b] of nodes){const p=shown.get(id);if(!p)continue;b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--diameter',p.d+'px');b.style.opacity=p.opacity;b.style.pointerEvents=busy?'none':'';b.disabled=busy;
-    const near=p.d>activeSize*1.35;b.classList.toggle('foreground',near);if(!near)b.querySelector('.node-caption').style.visibility='';b.style.paddingTop='';
-    const titleLength=m.nodes.find(v=>v.id===id).title.length;
-    b.style.fontSize=near?(titleLength>45?9:titleLength>24?16:Math.min(20,12+(p.d-activeSize)*.035))+'px':'';
-    if(!near){
-     const title=b.querySelector('.node-title'),probe=textMeasure,available=Math.max(24,b.querySelector('.node-caption').clientWidth-2);
-     for(let attempt=0;attempt<12;attempt++){
-      const style=getComputedStyle(title);probe.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
-      const longest=Math.max(...[...title.querySelectorAll('.title-row')].map(row=>probe.measureText(row.textContent).width));
-      if(longest<=available||parseFloat(style.fontSize)<=7)break;
-      b.style.fontSize=Math.max(7,parseFloat(style.fontSize)*.94)+'px';
-     }
+  // Text uses the same fixed-size letterforms in every phase. Only transforms
+  // change; there is no clone/original hand-off at the end of a journey.
+  const metrics=new Map();
+  for(const [id,b] of nodes){
+   const title=b.querySelector('.node-title'),small=b.querySelector('small');textMeasure.font='500 10px Georgia';
+   const width=Math.max(...[...title.children].map(row=>textMeasure.measureText(row.textContent.trim()).width));
+   metrics.set(id,{width,rows:title.children.length,small:small?.textContent||'',long:m.nodes.find(v=>v.id===id).title.length>45});
+  }
+  function labelAt(id,p){
+   const v=metrics.get(id),near=id===parent?.id;
+   let scale=near?(v.long ? .9 : 2):Math.min(id===n.id?1.2:1,Math.max(.7,(p.d-22)/Math.max(1,v.width)));
+   if(near){const x=p.x-pan.x,visibleWidth=Math.max(0,Math.min(bounds.width,x+p.d/2)-Math.max(0,x-p.d/2));scale=Math.min(scale,Math.max(.7,(visibleWidth-24)/Math.max(1,v.width+2)))}
+   const subScale=near?1:.7,titleHeight=v.rows*12*scale,subHeight=v.small?12*subScale:0,gap=v.small?5:0;
+   const width=Math.max(v.width*scale,v.small.length*6*subScale)+16,height=titleHeight+subHeight+gap;
+   let x=p.x-pan.x,y=p.y-pan.y;
+   if(near){
+    const dx=baseCx-x,dy=baseCy-y,len=Math.hypot(dx,dy)||1,offset=Math.max(0,p.d/2-55);
+    x+=dx/len*offset;y+=dy/len*offset;
+    x=Math.max(width/2+12,Math.min(bounds.width-width/2-12,x));
+    y=Math.max(height/2+12,Math.min(bounds.height-height/2-12,y));
+    const atCorner=(p.x-pan.x<bounds.width*.24||p.x-pan.x>bounds.width*.76)&&(p.y-pan.y<bounds.height*.24||p.y-pan.y>bounds.height*.76);
+    if(atCorner){x=p.x-pan.x<baseCx?width/2+12:bounds.width-width/2-12;y=p.y-pan.y<baseCy?height/2+18:bounds.height-height/2-30;}
+    if(Math.abs(x-baseCx)<width/2+activeSize/2+8&&Math.abs(y-baseCy)<height/2+activeSize/2+8){
+     if(Math.abs(x-baseCx)>20)x=x<baseCx?12+width/2:bounds.width-12-width/2;
+     else y=baseCy+(y<baseCy?-1:1)*(activeSize/2+height/2+12);
     }
-    if(near){
-     const caption=b.querySelector('.node-caption');const visible=Math.hypot(p.x-Math.max(0,Math.min(bounds.width,p.x)),p.y-Math.max(0,Math.min(bounds.height,p.y)))<=p.d/2;caption.style.visibility=visible?'':'hidden';let width=Math.min(180,bounds.width-32,Math.max(130,p.d*.55));b.style.setProperty('--caption-width',width+'px');
-     let height=caption.offsetHeight;const dx=cx-p.x,dy=cy-p.y,length=Math.hypot(dx,dy)||1,offset=Math.max(0,p.d/2-55);
-     let x=Math.max(width/2+12,Math.min(bounds.width-width/2-12,p.x+dx/length*offset));
-     let y=Math.max(height/2+12,Math.min(bounds.height-height/2-12,p.y+dy/length*offset));
-     const atCorner=(p.x<bounds.width*.24||p.x>bounds.width*.76)&&(p.y<bounds.height*.24||p.y>bounds.height*.76);
-     if(atCorner){
-      if(titleLength<=20){const range=document.createRange();range.selectNodeContents(caption.querySelector('.node-title'));width=Math.min(width,Math.max(120,range.getBoundingClientRect().width+16));b.style.setProperty('--caption-width',width+'px');height=caption.offsetHeight;}
-      x=p.x<cx?width/2+12:bounds.width-width/2-12;y=p.y<cy?height/2+18:bounds.height-height/2-30;
-     }
-     // Keep a long return label out of the selected topic's hit area.
-     if(Math.abs(x-cx)<width/2+activeSize/2+8&&Math.abs(y-cy)<height/2+activeSize/2+8){
-      if(Math.abs(x-cx)>20){
-       width=Math.max(60,Math.min(width,(x<cx?cx:bounds.width-cx)-activeSize/2-24));b.style.setProperty('--caption-width',width+'px');b.style.fontSize=Math.min(parseFloat(b.style.fontSize),14)+'px';height=caption.offsetHeight;
-       x=x<cx?12+width/2:bounds.width-12-width/2;
-      }else y=cy+(y<cy?-1:1)*(activeSize/2+height/2+12);
-      y=Math.max(height/2+12,Math.min(bounds.height-height/2-12,y));
-     }
-     const tools=canvas.querySelector('.canvas-tools').getBoundingClientRect(),left=tools.left-bounds.left,top=tools.top-bounds.top;
-     if(x+width/2>left-8&&x-width/2<left+tools.width+8&&y+height/2>top-8&&y-height/2<top+tools.height+8)y=Math.max(height/2+12,top-height/2-12);
-     b.style.setProperty('--label-x',(x-p.x+p.d/2)+'px');b.style.setProperty('--label-y',(y-p.y+p.d/2)+'px');
-    }
+    const tools=canvas.querySelector('.canvas-tools').getBoundingClientRect(),left=tools.left-bounds.left,top=tools.top-bounds.top;
+    if(x+width/2>left-8&&x-width/2<left+tools.width+8&&y+height/2>top-8&&y-height/2<top+tools.height+8)y=top-height/2-12;
    }
+   return{x:x+pan.x,y:y+pan.y,scale,subScale};
+  }
+  const endLabels=new Map([...targets].map(([id,p])=>[id,labelAt(id,p)]));
+  function draw(shown,t=1){
+   points=shown;const currentLabels=new Map();
+   for(const [id,b] of nodes){const p=shown.get(id);if(!p)continue;
+    b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--diameter',p.d+'px');b.style.opacity=p.opacity;b.style.pointerEvents=busy?'none':'';
+    b.classList.toggle('foreground',id===parent?.id);
+    const from=oldLabels.get(id),to=endLabels.get(id),oldPoint=old.get(id),target=targets.get(id),v=metrics.get(id);
+    let label=to||from;
+    if(navigating&&from&&oldPoint){
+     const dest=to||{x:p.x,y:p.y,scale:0,subScale:0},reference=target||p;
+     label={x:p.x+(from.x-oldPoint.x)*(1-t)+(dest.x-reference.x)*t,y:p.y+(from.y-oldPoint.y)*(1-t)+(dest.y-reference.y)*t,scale:from.scale+(dest.scale-from.scale)*t,subScale:from.subScale+(dest.subScale-from.subScale)*t};
+    }else if(to&&target)label={...to,x:p.x+to.x-target.x,y:p.y+to.y-target.y};
+    if(!label)continue;currentLabels.set(id,label);
+    const caption=b.querySelector('.node-caption'),title=b.querySelector('.node-title'),small=b.querySelector('small'),border=id===n.id?2:1.5;
+    const th=v.rows*12*label.scale,sh=small?12*label.subScale:0,gap=small?5:0,total=th+sh+gap;
+    const width=Math.max(v.width*label.scale,v.small.length*6*label.subScale)+16;
+    Object.assign(caption.style,{left:(label.x-p.x+p.d/2-border)+'px',top:(label.y-p.y+p.d/2-border)+'px',width:width+'px',height:total+'px'});
+    Object.assign(title.style,{width:Math.max(v.width+2,1)+'px',top:th/2+'px',transform:'translate(-50%,-50%) scale('+label.scale+')'});
+    if(small)Object.assign(small.style,{top:(th+gap+sh/2)+'px',transform:'translate(-50%,-50%) scale('+label.subScale+')'});
+   }
+   labelPoses=currentLabels;
    for(const e of edges){const a=shown.get(e.a),b=shown.get(e.b);if(!a||!b)continue;const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy),ra=Math.max(a.d,18)/2+1,rb=Math.max(b.d,18)/2+1;
     if(length<=ra+rb){e.line.setAttribute('d',`M${a.x},${a.y} L${a.x},${a.y}`);e.line.style.opacity=0;continue}
     const ux=dx/length,uy=dy/length;e.line.setAttribute('d',`M${a.x+ux*ra},${a.y+uy*ra} L${b.x-ux*rb},${b.y-uy*rb}`);e.line.style.opacity=Math.min(a.opacity,b.opacity)}
   }
-  let captionMotions=[];
-  function prepareCaptions(){
-   draw(new Map(targets));
-   for(const [id,b] of nodes){
-    const fromPoint=old.get(id)||targets.get(id),toPoint=targets.get(id)||old.get(id);
-    if(!fromPoint||!toPoint)continue;
-    for(const kind of ['title','small']){
-     const selector=kind==='title'?'.node-title':'small';
-     const a=oldCaptions.get(id)?.[kind],z=targets.has(id)?snapshot(b,selector):null;
-     const startCaption=a||z,endCaption=z||a;if(!startCaption||!endCaption)continue;
-     // One continuously visible title; no opacity hand-off through zero.
-     const part=kind==='title'?startCaption:endCaption,el=part.clone.cloneNode(true);
-     el.style.visibility='visible';el.style.zIndex='3';nodeLayer.append(el);
-     captionMotions.push({id,b,el,part,ax:startCaption.x-(a?fromPoint:toPoint).x,ay:startCaption.y-(a?fromPoint:toPoint).y,zx:endCaption.x-(z?toPoint:fromPoint).x,zy:endCaption.y-(z?toPoint:fromPoint).y,fromFont:startCaption.font,toFont:endCaption.font});
-    }
-   }
-  }
-  function drawCaptions(shown,t){
-   for(const motion of captionMotions){const p=shown.get(motion.id);if(!p)continue;
-    motion.b.querySelector('.node-caption').style.visibility='hidden';
-    const x=p.x+motion.ax+(motion.zx-motion.ax)*t,y=p.y+motion.ay+(motion.zy-motion.ay)*t,font=motion.fromFont+(motion.toFont-motion.fromFont)*t;
-    const {el,part}=motion;el.style.left=x+'px';el.style.top=y+'px';el.style.transform='translate(-50%,-50%) scale('+font/part.font+')';el.style.opacity=p.opacity*(part.visible?1:0);
-   }
-  }
-  function finish(){for(const motion of captionMotions)motion.el.remove();captionMotions=[];moveField(fieldTarget);busy=false;canvas.dataset.phase='idle';canvas.setAttribute('aria-busy','false');for(const [id,b] of nodes)if(!targets.has(id))b.remove();draw(new Map(targets))}
+  function finish(){moveField(fieldTarget);busy=false;canvas.dataset.phase='idle';canvas.setAttribute('aria-busy','false');for(const [id,b] of nodes)if(!targets.has(id))b.remove();draw(new Map(targets))}
   view=n.id;canvas.dataset.depth=parent?'nested':'root';canvas.dataset.direction=back?'back':'forward';
   if(!navigating){finish();return}
-  prepareCaptions();busy=true;canvas.setAttribute('aria-busy','true');canvas.dataset.phase='travel';const start=performance.now();
+  busy=true;canvas.setAttribute('aria-busy','true');canvas.dataset.phase='travel';const start=performance.now();
   // Retained topics follow their visible geometry. On return, unseen siblings
   // start beyond the viewport rather than being emitted by the central topic.
   const arrivals=new Map();for(const [id,target] of targets){
@@ -176,7 +155,7 @@ export function createScene({getMap,bindNode,element}){
     if(targets.has(id))shown.set(id,lerp(arrivals.get(id),targets.get(id),out));
    }
    moveField({x:fieldStart.x+(fieldTarget.x-fieldStart.x)*ease,y:fieldStart.y+(fieldTarget.y-fieldStart.y)*ease});
-   if(t===1)canvas.dataset.phase=back?'gather':'reveal';draw(shown);drawCaptions(shown,ease);
+   if(t===1)canvas.dataset.phase=back?'gather':'reveal';draw(shown,ease);
    if(elapsed<travelMs+revealMs)raf=requestAnimationFrame(frame);else finish();
   }frame(start);
  }
