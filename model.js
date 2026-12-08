@@ -28,3 +28,11 @@ export function move(m,id,parent){
  while(at){check(at.id!==id,'Нельзя переносить тему внутрь её ветви');at=m.nodes.find(n=>n.id===at.parent)}n.parent=parent;
 }
 export function path(m,id){const out=[];let n=m.nodes.find(n=>n.id===id);while(n){out.unshift(n);n=m.nodes.find(v=>v.id===n.parent)}return out}
+
+export function resetPlacement(m,view,id){
+ check(m.nodes.some(n=>n.id===view)&&m.nodes.some(n=>n.id===id),'Тема не найдена');
+ if(m.positions&&Object.hasOwn(m.positions,view)&&Object.hasOwn(m.positions[view],id)){
+  delete m.positions[view][id];if(!Object.keys(m.positions[view]).length)delete m.positions[view];
+  if(!Object.keys(m.positions).length)delete m.positions;
+ }
+}

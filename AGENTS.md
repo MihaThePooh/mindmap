@@ -34,3 +34,6 @@
 - Hold without movement opens circular actions. Movement after holding drags a topic; movement before holding pans the field. Suppress the synthetic click following a handled pointer release so it cannot select a newly appeared action. Pointer cancellation restores the pre-drag placement.
 - Preserve optional per-map/per-view positions through navigation, reload and JSON round trips. Validate finite bounded coordinates and IDs; use own-property checks for imported identifiers.
 - Dialog bounds and Save follow visualViewport while the keyboard is open. Re-layout the field when the visual viewport restores; test note and rename workflows through keyboard shrink/restore, not just modal appearance.
+
+- User explicitly authorized pushing and deploying all pending work including these editor/reset fixes on 08.12.2026. Do not ask for publication approval again for this release.
+- Clear edits the notebook draft; Save commits it. Keep Save right-aligned, textarea auto-sized with a capped scroll area, and backdrop dismissal free of implicit saves. Reset Placement affects only the selected topic in the current view. Test initial layout with the note shortcut on short viewports.

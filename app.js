@@ -1,7 +1,7 @@
-import './install.js?v=10';
-import {fresh,validate,uid,move,path} from './model.js?v=10';
-import {createScene} from './scene.js?v=10';
-import {attachSwipe} from './swipe-sheet.js?v=10';
+import './install.js?v=11';
+import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=11';
+import {createScene} from './scene.js?v=11';
+import {attachSwipe} from './swipe-sheet.js?v=11';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 let history=[],pan={x:0,y:0},contextId=null,job=null;
@@ -25,25 +25,25 @@ function refreshNote(){const n=current().nodes.find(n=>n.id===current().focus),b
 function showNote(id){const n=current().nodes.find(n=>n.id===id);if(!n)return;hideContext();readingId=id;$('#note-title').textContent=n.title;$('#note-body').textContent=n.note||'Здесь пока нет конспекта. Запиши, что означает тема, где применяется и что важно запомнить.';$('#edit-note').textContent=n.note?'Редактировать конспект':'Написать конспект';$('#note-panel').showModal()}
 $('#read-note').onclick=()=>showNote(current().focus);$('#close-note').onclick=()=>$('#note-panel').close();$('#edit-note').onclick=()=>{$('#note-panel').close();edit('note',readingId)};
 function openContext(id,b){
- contextId=id;const r=b.getBoundingClientRect(),box=$('#context'),v=window.visualViewport;
+ window.getSelection()?.removeAllRanges();contextId=id;const r=b.getBoundingClientRect(),box=$('#context'),v=window.visualViewport;
  const source={x:r.x+r.width/2,y:r.y+r.height/2},height=v?.height||innerHeight,top=v?.offsetTop||0;
  const x=Math.max(112,Math.min(innerWidth-112,source.x)),y=Math.max(Math.max(top+112,document.querySelector('header').getBoundingClientRect().bottom+112),Math.min(top+height-112,source.y));
  box.hidden=false;box.style.left=x+'px';box.style.top=y+'px';
  for(const [i,button] of [...box.querySelectorAll('button')].entries()){
-  const angle=-Math.PI/2+i*Math.PI/3;button.setAttribute('role','menuitem');
+  const angle=-Math.PI/2+i*2*Math.PI/7;button.setAttribute('role','menuitem');
   button.style.setProperty('--action-x',Math.cos(angle)*80+'px');button.style.setProperty('--action-y',Math.sin(angle)*80+'px');
   button.style.setProperty('--origin-x',source.x-x+'px');button.style.setProperty('--origin-y',source.y-y+'px');button.style.animationDelay=i*30+'ms';
  }
 }
 function hideContext(){$('#context').hidden=true;contextId=null}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context,.node'))hideContext()});document.addEventListener('keydown',e=>{if(e.key==='Escape')hideContext()});
-for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
-function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#form-error').textContent='';$('#submit').textContent=action==='link'?'Связать':action==='add'?'Добавить':'Сохранить';
+for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action==='reset'){if(loadError)return;resetPlacement(current(),current().focus,id);validate(data);save();render(true)}else if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
+function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#clear-note').hidden=action!=='note';$('#form-error').textContent='';$('#submit').textContent=action==='link'?'Связать':action==='add'?'Добавить':'Сохранить';
  const titles={add:'Новая тема',rename:'Название темы',note:'Конспект темы',move:'Перенести ветвь',link:'Связать с темой',newmap:'Новая карта',mapname:'Название карты'};$('#dialog-title').textContent=titles[action];
  const label=element('label',action==='note'?n.title:action==='add'?'Связь с темой «'+n.title+'»':action==='move'?'Новая родительская тема':action==='link'?'Дополнительная связь':'Название');label.htmlFor='value';fields.append(label);let input;
  if(action==='move'||action==='link'){input=element('select');for(const v of m.nodes.filter(v=>v.id!==id)){const o=element('option',path(m,v.id).map(t=>t.title).join(' › '));o.value=v.id;input.append(o)}if(action==='move'&&n.parent)input.value=n.parent;fields.append(element('p',action==='move'?'Все дочерние темы переедут вместе с ветвью.':'Дополнительная связь не меняет положение темы в основной ветви.'))}
  else{input=element(action==='note'?'textarea':'input');input.maxLength=action==='note'?20000:120;input.value=action==='note'?n.note:action==='rename'?n.title:action==='mapname'?m.title:'';if(action!=='note')input.required=true;input.placeholder=action==='add'?'Например, электроды':''}
- if(action==='note')input.placeholder='Что это такое, где применяется, важные мысли…';input.id='value';fields.append(input);$('#dialog').showModal();setTimeout(()=>input.focus(),30);
+ if(action==='note')input.placeholder='Что это такое, где применяется, важные мысли…';input.id='value';fields.append(input);$('#dialog').showModal();if(action==='note'){input.addEventListener('input',sizeNote);sizeNote()}setTimeout(()=>input.focus(),30);
 }
 $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current(),n=m.nodes.find(v=>v.id===id),value=$('#value').value.trim();if(!value&&action!=='note')throw Error('Введи название');
  if(action==='add'){m.nodes.push({id:uid(),title:value,parent:id,note:''});m.focus=id}
@@ -63,7 +63,7 @@ document.addEventListener('pointerdown',()=>{suppressGestureClick=false},true);
 document.addEventListener('click',e=>{if(suppressGestureClick){suppressGestureClick=false;e.preventDefault();e.stopImmediatePropagation()}},true);
 canvas.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
- const b=e.target.closest('.node');hideContext();
+ window.getSelection()?.removeAllRanges();const b=e.target.closest('.node');hideContext();
  const rect=b?.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan},node:b?.dataset.id,mode:b?'tap':'pan',timer:null,offset:rect?{x:e.clientX-rect.x-rect.width/2,y:e.clientY-rect.y-rect.height/2}:null,before:JSON.stringify(current().positions||{})};
  if(b)drag.timer=setTimeout(()=>{if(!drag)return;drag.mode='held';openContext(drag.node,document.querySelector('.node[data-id="'+CSS.escape(drag.node)+'"]'))},520);
  canvas.setPointerCapture(e.pointerId);e.preventDefault();
@@ -100,3 +100,8 @@ $('#save-status').onclick=showStatus;$('#menu-status').onclick=showStatus;$('#cl
 let viewportSize='';
 function syncViewport(){const v=window.visualViewport;const size=innerWidth+'x'+(v?.height||innerHeight);if(viewportSize&&viewportSize!==size){clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy||drag){resize=setTimeout(settle,80);return}render()},80)}viewportSize=size;document.documentElement.style.setProperty('--visible-top',(v?.offsetTop||0)+'px');document.documentElement.style.setProperty('--visible-height',(v?.height||innerHeight)+'px');document.documentElement.style.setProperty('--visible-bottom',((v?.offsetTop||0)+(v?.height||innerHeight))+'px')}
 syncViewport();window.visualViewport?.addEventListener('resize',syncViewport);window.visualViewport?.addEventListener('scroll',syncViewport);window.addEventListener('resize',syncViewport);
+
+function sizeNote(){const input=$('#value');if(input?.tagName!=='TEXTAREA')return;input.style.height='auto';input.style.height=Math.min(Math.max(64,input.scrollHeight+2),Math.max(64,Math.min(360,(window.visualViewport?.height||innerHeight)*.46)))+'px'}
+$('#clear-note').onclick=()=>{const input=$('#value');if(input?.tagName==='TEXTAREA'){input.value='';sizeNote();input.focus()}};
+window.visualViewport?.addEventListener('resize',sizeNote);
+for(const dialog of document.querySelectorAll('dialog:not(#drawer)'))dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()});

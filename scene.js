@@ -13,7 +13,7 @@ export function createScene({getMap,bindNode,element}){
   cancelAnimationFrame(raf);const token=++generation,previous=view,back=previous&&ancestor(m,n.id,previous);
   const kids=children(m,n.id),parent=m.nodes.find(v=>v.id===n.parent),cross=m.links.filter(l=>l.includes(n.id)).map(l=>m.nodes.find(v=>v.id===l.find(id=>id!==n.id))).filter(v=>v.id!==n.parent&&!kids.some(k=>k.id===v.id));
   const neighbors=[...kids,...cross],bounds=canvas.getBoundingClientRect(),mobile=bounds.width<600;
-  const baseCx=bounds.width/2,baseCy=bounds.height*.38,cx=baseCx+pan.x,cy=baseCy+pan.y,normalSize=mobile?74:94,activeSize=mobile?110:132,foregroundSize=Math.min(bounds.width*.86,mobile?350:430);
+  const baseCx=bounds.width/2,baseCy=Math.max(bounds.height*.44,Math.min(bounds.height*.58,document.querySelector('#note-preview')?.hidden?0:document.querySelector('#note-preview').getBoundingClientRect().bottom-bounds.top+220)),cx=baseCx+pan.x,cy=baseCy+pan.y,normalSize=mobile?74:94,activeSize=mobile?110:132,foregroundSize=Math.min(bounds.width*.86,mobile?350:430);
   const rx=Math.max(90,Math.min(245,(bounds.width-normalSize)/2-12)),ry=Math.max(115,Math.min(185,bounds.height*.25));
   // Derive every layer's heading from its position in the parent's layer.
   // Reconstruct ancestors on reload so orientation does not depend on tap history.
