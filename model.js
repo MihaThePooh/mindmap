@@ -1,0 +1,23 @@
+export const fresh=()=>({version:1,currentMap:'welding',maps:[{id:'welding',title:'Сварка',root:'root',focus:'root',nodes:[{id:'root',title:'Сварка',parent:null,note:''},{id:'tech',title:'Технологии',parent:'root',note:''},{id:'use',title:'Применение',parent:'root',note:''},{id:'process',title:'Процесс',parent:'root',note:''},{id:'docs',title:'Документы',parent:'root',note:''},{id:'mig',title:'MIG / MAG',parent:'tech',note:''},{id:'tig',title:'TIG',parent:'tech',note:''},{id:'mma',title:'MMA',parent:'tech',note:''},{id:'laser',title:'Лазерная сварка',parent:'tech',note:''},{id:'electrodes',title:'Электроды',parent:'mma',note:''},{id:'equipment',title:'Оборудование',parent:'mma',note:''},{id:'materials',title:'Материалы',parent:'mma',note:''},{id:'coating',title:'Обмазка',parent:'electrodes',note:''},{id:'diameter',title:'Диаметр',parent:'electrodes',note:''},{id:'building',title:'Строительство',parent:'use',note:''},{id:'furniture',title:'Мебель',parent:'use',note:''},{id:'pipes',title:'Трубы',parent:'use',note:''},{id:'auto',title:'Автомобили',parent:'use',note:''},{id:'instruments',title:'Приборы',parent:'use',note:''},{id:'gost',title:'ГОСТ',parent:'docs',note:''},{id:'naks',title:'НАКС',parent:'docs',note:''},{id:'standards',title:'Стандарты',parent:'docs',note:''}],links:[]}]});
+const check=(ok,message)=>{if(!ok)throw Error(message)};
+export const uid=()=>globalThis.crypto.randomUUID();
+export function validate(data){
+ check(data?.version===1&&Array.isArray(data.maps)&&data.maps.length>0&&data.maps.length<=100,'Это не поддерживаемая копия карт');
+ const mapIds=new Set();let total=0;
+ for(const m of data.maps){
+  check(typeof m.id==='string'&&!mapIds.has(m.id),'Повторяющийся идентификатор карты');mapIds.add(m.id);
+  check(typeof m.title==='string'&&m.title.trim()&&m.title.length<=120,'Некорректное название карты');
+  check(Array.isArray(m.nodes)&&m.nodes.length>0&&(total+=m.nodes.length)<=10000,'Слишком много тем');
+  const ids=new Map();for(const n of m.nodes){check(typeof n.id==='string'&&!ids.has(n.id),'Повторяющийся идентификатор темы');ids.set(n.id,n);check(typeof n.title==='string'&&n.title.trim()&&n.title.length<=120&&typeof n.note==='string'&&n.note.length<=20000,'Некорректная тема')}
+  check(ids.has(m.root)&&ids.get(m.root).parent===null&&ids.has(m.focus),'Не найдена главная тема');
+  for(const n of m.nodes){const seen=new Set();let at=n;while(at.parent!==null){check(!seen.has(at.id),'Нельзя замыкать ветви в круг');seen.add(at.id);check(ids.has(at.parent),'Не найдена родительская тема');at=ids.get(at.parent)}check(at.id===m.root,'Тема не связана с картой')}
+  check(Array.isArray(m.links)&&m.links.length<=10000,'Некорректные связи');const pairs=new Set();for(const l of m.links){check(Array.isArray(l)&&l.length===2&&l[0]!==l[1]&&l.every(id=>ids.has(id)),'Некорректная связь');const k=[...l].sort().join('\u0000');check(!pairs.has(k),'Повторяющаяся связь');pairs.add(k)}
+ }
+ check(mapIds.has(data.currentMap),'Карта не найдена');return data;
+}
+export function move(m,id,parent){
+ check(id!==m.root,'Главную тему переносить нельзя');check(m.nodes.some(n=>n.id===parent),'Тема не найдена');
+ const n=m.nodes.find(n=>n.id===id);check(n,'Тема не найдена');let at=m.nodes.find(n=>n.id===parent);
+ while(at){check(at.id!==id,'Нельзя переносить тему внутрь её ветви');at=m.nodes.find(n=>n.id===at.parent)}n.parent=parent;
+}
+export function path(m,id){const out=[];let n=m.nodes.find(n=>n.id===id);while(n){out.unshift(n);n=m.nodes.find(v=>v.id===n.parent)}return out}

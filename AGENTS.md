@@ -1,0 +1,27 @@
+# Mindmaps
+
+- Source requirements: /workspace/materials/mindmaps. Read the transcript alongside the photograph and video frames.
+- First prototype: isolated preview, synthetic welding graph, local persistence only. Never claim account sync exists.
+- Mobile first; tap focuses a topic and reveals adjacent relations; long press offers editing without triggering a focus.
+- Validate imports before replacing state; handle unavailable/quota-limited storage honestly; never overwrite saved state with defaults on load failure.
+- Do not interpret example welding labels as expert technical guidance.
+- Publish preview separately unless the user explicitly authorizes push and publication. Current initial import, hub integration and release were explicitly requested on 08.12.2026.
+
+- Current reference is the two Photoshop video sketches sent on 08.12. Depth navigation supersedes flat camera panning: selected child grows into the center; its parent grows even larger into a clipped foreground circle opposite to the clicked child: top child → parent below; right child → parent left; left child → parent right. Derive headings from ancestry on reload too. Keep each topic’s child arrangement stable on return.
+- Navigation has two phases: depth travel, then simultaneous reveal of new neighbors. Forward children emerge from the centered topic; on return siblings gather from outside the viewport. Test positions before, during, and after, plus reverse navigation and saved browser data.
+- Topics are circles; no standalone plus node. Add via the topic context menu.
+
+- Connections are straight SVG segments in every animation frame. On return, outgoing descendants collapse into their own moving topic; returning siblings still gather from outside. Verify their relative distance decreases, rather than only checking the final screen.
+
+- Return captions must fit inside the visible canvas, including diagonal/corner parents and 120-character titles. No line clamp on foreground titles. Keep captions clear of the active circle and bottom controls; test actual text rectangles, not just DOM presence.
+- Header/menu follow the existing applications: compact bordered burger, title, actionable save status, top sheet with handle-only dismiss and native body scrolling. Local save status must not imply account synchronization.
+- No breadcrumb row or on-canvas instructional hint (removed by user request).
+
+- No application zoom controls or zoom behavior. Drag/wheel pan the virtual field; repeated grid and all topic circles share the same displacement, including the foreground parent. Grid is unbounded and must move during focus travel too.
+- Clip every visible straight connection to the radii of both endpoint circles in every animation frame; never draw center-to-center through semi-transparent nodes.
+- Corner foreground circles expose approximately half the viewport width; title is printed directly on the circle, closer to the corner, without a separate plaque. If the circle is panned completely offscreen, its caption must leave too.
+
+- Home must animate a pan reset even when the focused topic is already the root. Test this separately from changing depth.
+- Freeze each caption's endpoint layout during travel, then interpolate position/scale. Never let animated circle widths reflow the visible title each frame; keep one continuously visible title layer with stable letterforms and word grouping; never fade a retained title through zero. Verify forward/back trajectories and actual intermediate screenshots as well as final geometry.
+
+- Current travel/reveal durations are 468/312 ms (35% shorter). Canvas tools contain only Home; navigation up remains available on the parent circle.
