@@ -36,3 +36,12 @@ export function resetPlacement(m,view,id){
   if(!Object.keys(m.positions).length)delete m.positions;
  }
 }
+
+// Positions use the same normalized ellipse as automatic layout slots.
+export function branchAngle(m,parent,child,fallback){
+ const slots=m.positions&&Object.hasOwn(m.positions,parent)?m.positions[parent]:null;
+ const own=id=>slots&&Object.hasOwn(slots,id)?slots[id]:null;
+ const origin=own(parent)||{x:0,y:0},point=own(child)||{x:Math.cos(fallback),y:Math.sin(fallback)};
+ const dx=point.x-origin.x,dy=point.y-origin.y;
+ return Math.hypot(dx,dy)>1e-6?Math.atan2(dy,dx):fallback;
+}

@@ -1,11 +1,12 @@
+import {branchAngle} from './model.js?v=12';
 // A topic is a depth layer: entering enlarges its parent into the foreground;
 // returning shrinks that foreground and gathers the old neighborhood from outside.
 export function createScene({getMap,bindNode,element}){
  const canvas=document.querySelector('#canvas'),nodeLayer=document.querySelector('#nodes'),edgeLayer=document.querySelector('#edges');
- let mapId=null,layouts=new Map(),points=new Map(),view=null,raf=0,generation=0,busy=false,fieldPositions=new Map(),fieldOffset={x:0,y:0},labelPoses=new Map(),geometry=null;
+ let mapId=null,layouts=new Map(),headings=new Map(),points=new Map(),view=null,raf=0,generation=0,busy=false,fieldPositions=new Map(),fieldOffset={x:0,y:0},labelPoses=new Map(),geometry=null;
  const textMeasure=document.createElement('canvas').getContext('2d');
  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
- function reset(){cancelAnimationFrame(raf);generation++;labelPoses.clear();layouts.clear();points.clear();fieldPositions.clear();fieldOffset={x:0,y:0};view=null;mapId=null;busy=false;canvas.setAttribute('aria-busy','false')}
+ function reset(){cancelAnimationFrame(raf);generation++;labelPoses.clear();layouts.clear();headings.clear();points.clear();fieldPositions.clear();fieldOffset={x:0,y:0};view=null;mapId=null;busy=false;canvas.setAttribute('aria-busy','false')}
  const children=(m,id)=>m.nodes.filter(n=>n.parent===id);
  function ancestor(m,a,b){let node=m.nodes.find(n=>n.id===b);while(node){if(node.id===a)return true;node=m.nodes.find(n=>n.id===node.parent)}return false}
  function render({animate,pan}){
@@ -20,8 +21,10 @@ export function createScene({getMap,bindNode,element}){
   function layoutFor(id){
    const topic=m.nodes.find(v=>v.id===id),siblings=children(m,id),links=m.links.filter(l=>l.includes(id)).map(l=>m.nodes.find(v=>v.id===l.find(k=>k!==id))).filter(v=>v.id!==topic.parent&&!siblings.some(k=>k.id===v.id));
    const list=[...siblings,...links];
-   const heading=topic.parent===null?-Math.PI/2:(layoutFor(topic.parent).get(id)??-Math.PI/2);
+   const heading=topic.parent===null?-Math.PI/2:branchAngle(m,topic.parent,id,layoutFor(topic.parent).get(id)??-Math.PI/2);
    if(!layouts.has(id))layouts.set(id,new Map());const slots=layouts.get(id);
+   if(headings.has(id)){const delta=Math.atan2(Math.sin(heading-headings.get(id)),Math.cos(heading-headings.get(id)));if(Math.abs(delta)>1e-8)for(const [key,angle] of slots)slots.set(key,angle+delta)}
+   headings.set(id,heading);
    for(const [i,v] of list.entries())if(!slots.has(v.id)){
     const begin=heading-Math.PI/2-.22,span=Math.PI+.44;
     let angle=topic.parent===null?-Math.PI/2+i*2*Math.PI/list.length:begin+(list.length===1?span/2:i*span/(list.length-1));
@@ -31,7 +34,7 @@ export function createScene({getMap,bindNode,element}){
    }
    return slots;
   }
-  const angles=layoutFor(n.id),entry=parent?(layoutFor(parent.id).get(n.id)??-Math.PI/2):-Math.PI/2;
+  const angles=layoutFor(n.id),entry=parent?branchAngle(m,parent.id,n.id,layoutFor(parent.id).get(n.id)??-Math.PI/2):-Math.PI/2;
   const vx=-Math.cos(entry)*rx,vy=-Math.sin(entry)*ry,margin=foregroundSize*.02;
   const sideMargin=foregroundSize*.15;
   const tx=Math.abs(vx)<.001?Infinity:((vx>0?bounds.width+sideMargin:-sideMargin)-baseCx)/vx;

@@ -1,7 +1,7 @@
-import './install.js?v=11';
-import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=11';
-import {createScene} from './scene.js?v=11';
-import {attachSwipe} from './swipe-sheet.js?v=11';
+import './install.js?v=12';
+import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=12';
+import {createScene} from './scene.js?v=12';
+import {attachSwipe} from './swipe-sheet.js?v=12';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 let history=[],pan={x:0,y:0},contextId=null,job=null;

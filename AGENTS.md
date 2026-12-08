@@ -37,3 +37,5 @@
 
 - User explicitly authorized pushing and deploying all pending work including these editor/reset fixes on 08.12.2026. Do not ask for publication approval again for this release.
 - Clear edits the notebook draft; Save commits it. Keep Save right-aligned, textarea auto-sized with a capped scroll area, and backdrop dismissal free of implicit saves. Reset Placement affects only the selected topic in the current view. Test initial layout with the note shortcut on short viewports.
+
+- Derive entry headings from saved relative placements (including a moved parent), falling back to automatic slots only when no override exists. Rotate cached automatic child angles when a heading changes; preserve manual placements. Test drag → enter → return → reload in all four quadrants, including revisiting an already cached child view.

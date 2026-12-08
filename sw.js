@@ -1,7 +1,7 @@
 // Only this app's namespace is owned here; the hub has its own cache and worker.
-const CACHE='mindmap-v11';
+const CACHE='mindmap-v12';
 const ROOT=new URL('./',self.location.href);
-const SHELL=['./','style.css?v=11','app.js?v=11','model.js?v=11','scene.js?v=11','swipe-sheet.js?v=11','install.js?v=11','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon.svg'];
+const SHELL=['./','style.css?v=12','app.js?v=12','model.js?v=12','scene.js?v=12','swipe-sheet.js?v=12','install.js?v=12','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(p=>new URL(p,ROOT).href))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mindmap-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
