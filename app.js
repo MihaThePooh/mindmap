@@ -1,9 +1,9 @@
-import {importHubMaps} from './migration.js?v=14';
+import {importHubMaps} from './migration.js?v=15';
 await importHubMaps();
-import './install.js?v=14';
-import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=14';
-import {createScene} from './scene.js?v=14';
-import {attachSwipe} from './swipe-sheet.js?v=14';
+import './install.js?v=15';
+import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=15';
+import {createScene} from './scene.js?v=15';
+import {attachSwipe} from './swipe-sheet.js?v=15';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 if(status.dataset.migration==='pending')status.textContent='Карты хаба не загружены · обнови страницу';
@@ -65,12 +65,12 @@ $('#home').onclick=()=>focus(current().root);
 const canvas=$('#canvas');let drag=null,suppressGestureClick=false;
 const pointers=new Map();let pinch=null,pinching=false;
 const midpoint=()=>{const [a,b]=[...pointers.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};
-function zoomAt(ratio,from,to){const bounds=canvas.getBoundingClientRect(),cx=bounds.left+bounds.width/2,cy=bounds.top+Math.max(bounds.height*.44,Math.min(bounds.height*.58,$('#note-preview').hidden?0:$('#note-preview').getBoundingClientRect().bottom-bounds.top+220)),next=Math.max(.5,Math.min(1.5,zoom*ratio)),factor=next/zoom;pan={x:to.x-cx-(from.x-cx-pan.x)*factor,y:to.y-cy-(from.y-cy-pan.y)*factor};zoom=next;render()}
+function zoomAt(ratio,from,to){const bounds=canvas.getBoundingClientRect(),camera=scene.camera||{cx:bounds.width/2,cy:bounds.height/2},cx=bounds.left+camera.cx,cy=bounds.top+camera.cy,next=Math.max(.5,Math.min(1.5,zoom*ratio)),factor=next/zoom;pan={x:to.x-cx-(from.x-cx-pan.x)*factor,y:to.y-cy-(from.y-cy-pan.y)*factor};zoom=next;render()}
 canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType!=='touch'||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pointers.size===2){
-  if(drag){clearTimeout(drag.timer);if(drag.mode==='node')current().positions=JSON.parse(drag.before);drag=null;delete canvas.dataset.dragNode}
+  if(drag){clearTimeout(drag.timer);if(drag.mode==='node')current().treePositions=JSON.parse(drag.before);drag=null;delete canvas.dataset.dragNode}
   hideContext();pinching=true;pinch=midpoint();
  }
  if(pinching){canvas.setPointerCapture(e.pointerId);e.preventDefault();e.stopImmediatePropagation()}
@@ -89,7 +89,7 @@ document.addEventListener('click',e=>{if(suppressGestureClick){suppressGestureCl
 canvas.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
  window.getSelection()?.removeAllRanges();const b=e.target.closest('.node');hideContext();
- const rect=b?.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan},node:b?.dataset.id,mode:b?'tap':'pan',timer:null,offset:rect?{x:e.clientX-rect.x-rect.width/2,y:e.clientY-rect.y-rect.height/2}:null,before:JSON.stringify(current().positions||{})};
+ const rect=b?.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan},node:b?.dataset.id,mode:b?'tap':'pan',timer:null,offset:rect?{x:e.clientX-rect.x-rect.width/2,y:e.clientY-rect.y-rect.height/2}:null,before:JSON.stringify(current().treePositions||{})};
  if(b)drag.timer=setTimeout(()=>{if(!drag)return;drag.mode='held';openContext(drag.node,document.querySelector('.node[data-id="'+CSS.escape(drag.node)+'"]'))},520);
  canvas.setPointerCapture(e.pointerId);e.preventDefault();
 });
@@ -106,7 +106,7 @@ canvas.addEventListener('pointermove',e=>{
 function endPointer(e){
  if(!drag||e.pointerId!==drag.pointer)return;const done=drag;drag=null;suppressGestureClick=true;setTimeout(()=>{suppressGestureClick=false},350);clearTimeout(done.timer);delete canvas.dataset.dragNode;
  if(done.mode==='node'){
-  if(e.type==='pointercancel')current().positions=JSON.parse(done.before);else{validate(data);save()}
+  if(e.type==='pointercancel')current().treePositions=JSON.parse(done.before);else{validate(data);save()}
   render();
  }else if(done.mode==='tap'&&e.type==='pointerup')activateNode(done.node);
 }

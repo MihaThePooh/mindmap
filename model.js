@@ -11,12 +11,14 @@ export function validate(data){
   const ids=new Map();for(const n of m.nodes){check(typeof n.id==='string'&&!ids.has(n.id),'Повторяющийся идентификатор темы');ids.set(n.id,n);check(typeof n.title==='string'&&n.title.trim()&&n.title.length<=120&&typeof n.note==='string'&&n.note.length<=20000,'Некорректная тема')}
   check(ids.has(m.root)&&ids.get(m.root).parent===null&&ids.has(m.focus),'Не найдена главная тема');
   for(const n of m.nodes){const seen=new Set();let at=n;while(at.parent!==null){check(!seen.has(at.id),'Нельзя замыкать ветви в круг');seen.add(at.id);check(ids.has(at.parent),'Не найдена родительская тема');at=ids.get(at.parent)}check(at.id===m.root,'Тема не связана с картой')}
-  if(m.positions!==undefined){
-   check(m.positions&&typeof m.positions==='object'&&!Array.isArray(m.positions),'Некорректные положения тем');let placements=0;
-   for(const [center,items] of Object.entries(m.positions)){
+  for(const field of ['positions','treePositions']){
+  if(m[field]!==undefined){
+   check(m[field]&&typeof m[field]==='object'&&!Array.isArray(m[field]),'Некорректные положения тем');let placements=0;
+   for(const [center,items] of Object.entries(m[field])){
     check(ids.has(center)&&items&&typeof items==='object'&&!Array.isArray(items),'Некорректная область карты');
     for(const [id,p] of Object.entries(items))check(++placements<=20000&&ids.has(id)&&p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=100000&&Math.abs(p.y)<=100000,'Некорректное положение темы');
    }
+  }
   }
   check(Array.isArray(m.links)&&m.links.length<=10000,'Некорректные связи');const pairs=new Set();for(const l of m.links){check(Array.isArray(l)&&l.length===2&&l[0]!==l[1]&&l.every(id=>ids.has(id)),'Некорректная связь');const k=[...l].sort().join('\u0000');check(!pairs.has(k),'Повторяющаяся связь');pairs.add(k)}
  }
@@ -31,9 +33,11 @@ export function path(m,id){const out=[];let n=m.nodes.find(n=>n.id===id);while(n
 
 export function resetPlacement(m,view,id){
  check(m.nodes.some(n=>n.id===view)&&m.nodes.some(n=>n.id===id),'Тема не найдена');
- if(m.positions&&Object.hasOwn(m.positions,view)&&Object.hasOwn(m.positions[view],id)){
-  delete m.positions[view][id];if(!Object.keys(m.positions[view]).length)delete m.positions[view];
-  if(!Object.keys(m.positions).length)delete m.positions;
+ for(const field of ['positions','treePositions']){
+ if(m[field]&&Object.hasOwn(m[field],view)&&Object.hasOwn(m[field][view],id)){
+  delete m[field][view][id];if(!Object.keys(m[field][view]).length)delete m[field][view];
+  if(!Object.keys(m[field]).length)delete m[field];
+ }
  }
 }
 

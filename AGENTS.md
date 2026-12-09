@@ -43,3 +43,11 @@
 - A manifest under an installed Hub scope cannot prove separate installation. The app lives on the bare-domain origin, outside the installed Hub origin. Test the authenticated cross-origin local-data handoff and preserve conflicting preview maps; leave the Hub source untouched. Never claim headless browser checks prove native Android installation.
 
 - On pan towards the foreground parent, shrink it continuously to a normal readable circle; its other branches/edges remain present and directly clickable without a Back action. Reproduce root→Technology→pan to Welding→tap Process, and deep navigation back to root siblings. DOM presence alone is insufficient: inspect panned screenshots and edge geometry.
+
+## Readable tree15 (09.12 user correction)
+
+- The user rejected14: revealing every branch and changing parent/branch geometry during pan made the map unreadable. Supersede the old full-map/giant-foreground requirements above.
+- Show root and its immediate topics first. Expand only focus and its ancestors. Closed sibling branches remain collapsed; retain each opened ancestor and its immediate siblings. Home returns to the compact root view.
+- Automatic layout allocates disjoint subtree columns in level rows. No overlapping default circles or crossing default tree edges; inspect actual mobile screenshots at root/Tech/MMA/Electrodes.
+- Pan is an exact rigid translation; pinch is uniform scaling of the same scene. Neither gesture may recompute the layout, resize one circle independently or expose closed branches.
+- Use optional validated treePositions for new manual placements, retaining legacy positions verbatim. Dragging a node moves its visible descendants together. Reset is reversible within the current view; notes/import/export and old saves must remain compatible.

@@ -1,7 +1,7 @@
 // Only this app's namespace is owned here; the hub has its own cache and worker.
-const CACHE='mindmap-v14';
+const CACHE='mindmap-v15';
 const ROOT=new URL('./',self.location.href);
-const SHELL=['./','style.css?v=14','app.js?v=14','model.js?v=14','scene.js?v=14','migration.js?v=14','swipe-sheet.js?v=14','install.js?v=14','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon.svg','icons/icon-any-1024-v14.png','icons/icon-maskable-1024-v14.png'];
+const SHELL=['./','style.css?v=15','app.js?v=15','model.js?v=15','scene.js?v=15','tree-layout.js?v=15','migration.js?v=15','swipe-sheet.js?v=15','install.js?v=15','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon.svg','icons/icon-any-1024-v14.png','icons/icon-maskable-1024-v14.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(p=>new URL(p,ROOT).href))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mindmap-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
