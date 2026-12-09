@@ -12,6 +12,7 @@ export function validate(data){
   check(ids.has(m.root)&&ids.get(m.root).parent===null&&ids.has(m.focus),'Не найдена главная тема');
   for(const n of m.nodes){const seen=new Set();let at=n;while(at.parent!==null){check(!seen.has(at.id),'Нельзя замыкать ветви в круг');seen.add(at.id);check(ids.has(at.parent),'Не найдена родительская тема');at=ids.get(at.parent)}check(at.id===m.root,'Тема не связана с картой')}
   if(m.expanded!==undefined)check(Array.isArray(m.expanded)&&m.expanded.length<=m.nodes.length&&new Set(m.expanded).size===m.expanded.length&&m.expanded.every(id=>ids.has(id)),'Некорректные раскрытые ветви');
+  if(m.placements!==undefined){check(m.placements&&typeof m.placements==='object'&&!Array.isArray(m.placements),'Некорректные положения тем');for(const [id,p]of Object.entries(m.placements))check(ids.has(id)&&p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=100000&&Math.abs(p.y)<=100000,'Некорректное положение темы')}
   for(const field of ['positions','treePositions']){
   if(m[field]!==undefined){
    check(m[field]&&typeof m[field]==='object'&&!Array.isArray(m[field]),'Некорректные положения тем');let placements=0;
@@ -34,6 +35,7 @@ export function path(m,id){const out=[];let n=m.nodes.find(n=>n.id===id);while(n
 
 export function resetPlacement(m,view,id){
  check(m.nodes.some(n=>n.id===view)&&m.nodes.some(n=>n.id===id),'Тема не найдена');
+ m.placements=manualPlacements(m);delete m.placements[id];
  for(const field of ['positions','treePositions']){
  if(m[field]&&Object.hasOwn(m[field],view)&&Object.hasOwn(m[field][view],id)){
   delete m[field][view][id];if(!Object.keys(m[field][view]).length)delete m[field][view];
@@ -49,4 +51,23 @@ export function branchAngle(m,parent,child,fallback){
  const origin=own(parent)||{x:0,y:0},point=own(child)||{x:Math.cos(fallback),y:Math.sin(fallback)};
  const dx=point.x-origin.x,dy=point.y-origin.y;
  return Math.hypot(dx,dy)>1e-6?Math.atan2(dy,dx):fallback;
+}
+
+// Legacy per-view placements are retained in the save. Resolve them in a fixed
+// order once, so changing focus cannot choose a different position for a topic.
+export function manualPlacements(m){
+ const result=Object.create(null);
+ if(m.placements){for(const [id,p] of Object.entries(m.placements))result[id]={...p};return result}
+ for(const items of Object.values(m.treePositions||{}))for(const [id,p] of Object.entries(items))result[id]={...p};
+ return result;
+}
+export function toggleBranch(m,id){
+ check(m.nodes.some(n=>n.id===id),'Тема не найдена');
+ const opened=new Set(m.expanded||path(m,m.focus).map(n=>n.id));
+ for(const n of path(m,m.focus).slice(0,-1))opened.add(n.id);
+ if(opened.has(id)){
+  const below=new Set([id]);let count=0;while(count!==below.size){count=below.size;for(const n of m.nodes)if(below.has(n.parent))below.add(n.id)}
+  for(const key of below)opened.delete(key);
+ }else for(const n of path(m,id))opened.add(n.id);
+ opened.add(m.root);m.expanded=[...opened];
 }

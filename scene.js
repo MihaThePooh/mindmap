@@ -1,15 +1,17 @@
-import {treeLayout} from './tree-layout.js?v=16';
+import {manualPlacements} from './model.js?v=17';
+import {treeLayout} from './tree-layout.js?v=17';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element}){
  const canvas=document.querySelector('#canvas'),nodeLayer=document.querySelector('#nodes'),edgeLayer=document.querySelector('#edges');
  const measure=document.createElement('canvas').getContext('2d');
- let mapId=null,view=null,points=new Map(),raf=0,generation=0,busy=false,geometry=null,field={x:0,y:0};
- function reset(){cancelAnimationFrame(raf);generation++;mapId=null;view=null;points.clear();busy=false;canvas.setAttribute('aria-busy','false')}
+ let mapId=null,view=null,points=new Map(),raf=0,generation=0,busy=false,geometry=null,cameraAnchor=null,field={x:0,y:0};
+ function reset(){cancelAnimationFrame(raf);generation++;mapId=null;view=null;cameraAnchor=null;points.clear();busy=false;canvas.setAttribute('aria-busy','false')}
  function render({animate=false,pan,zoom=1}){
   const map=getMap();if(map.id!==mapId){reset();mapId=map.id}
-  cancelAnimationFrame(raf);const token=++generation,bounds=canvas.getBoundingClientRect(),layout=treeLayout(map,bounds.width),topic=map.nodes.find(n=>n.id===map.focus),note=document.querySelector('#note-preview');
-  const cx=bounds.width/2,cy=((note.hidden?0:note.getBoundingClientRect().bottom-bounds.top+16)+bounds.height)/2,active=layout.size+(bounds.width<360?16:24);
+  cancelAnimationFrame(raf);const token=++generation,bounds=canvas.getBoundingClientRect(),topic=map.nodes.find(n=>n.id===map.focus),note=document.querySelector('#note-preview'),top=note.hidden?0:note.getBoundingClientRect().bottom-bounds.top+16,layout=treeLayout(map,bounds.width,bounds.height-top);
+  if(view!==map.focus||!cameraAnchor||geometry?.bounds.width!==bounds.width||geometry?.bounds.height!==bounds.height)cameraAnchor={...layout.anchor};layout.anchor=cameraAnchor;
+  const cx=bounds.width/2,cy=(top+bounds.height)/2,active=layout.size+(bounds.width<360?16:24);
   const target=new Map([...layout.poses].map(([id,p])=>[id,{x:cx+(p.x-layout.anchor.x)*zoom+pan.x,y:cy+(p.y-layout.anchor.y)*zoom+pan.y,d:(id===map.focus?active:layout.size)*zoom,opacity:1}]));
   geometry={bounds,cx,cy,layout,pan:{...pan},zoom};
   const old=new Map(points),changed=old.size!==target.size||[...target].some(([id,p])=>{const before=old.get(id);return !before||Math.hypot(p.x-before.x,p.y-before.y)>.5||Math.abs(p.d-before.d)>.5}),travel=Boolean(animate&&view&&changed&&!matchMedia('(prefers-reduced-motion:reduce)').matches),ids=new Set([...target.keys(),...(travel?[...old.keys()]:[])]),buttons=new Map();
@@ -20,7 +22,7 @@ export function createScene({getMap,bindNode,element}){
   }if(row)rows.push(row);return rows};
   for(const id of ids){const n=map.nodes.find(n=>n.id===id);if(!n)continue;const button=element('button',undefined,'node'+(id===map.focus?' active':'')+(id===topic.parent?' parent':'')),caption=element('span',undefined,'node-caption'),title=element('span',undefined,'node-title'),rows=rowsFor(n.title);
    for(const row of rows)title.append(element('span',row,'title-row'));caption.append(title);
-   const count=map.nodes.filter(v=>v.parent===id).length,small=element('small',id===map.focus?'Конспект':count?count+' '+(count===1?'тема':count<5?'темы':'тем'):n.note?'Есть конспект':'');if(small.textContent)caption.append(small);
+   const count=map.nodes.filter(v=>v.parent===id).length,small=element('small',id===map.focus?(count?(layout.expanded.has(id)?'Свернуть':'Раскрыть'):n.note?'Есть конспект':''):count?count+' '+(count===1?'тема':count<5?'темы':'тем'):n.note?'Есть конспект':'');if(small.textContent)caption.append(small);
    button.append(caption);button.dataset.id=id;button.dataset.rows=rows.length;button.title=n.title;button.setAttribute('aria-label',n.title);bindNode(button,id);nodeLayer.append(button);measure.font='500 10px Georgia';const textWidth=Math.max(1,...rows.map(row=>measure.measureText(row).width));buttons.set(id,{button,caption,title,small:small.textContent?small:null,rows:rows.length,textWidth});
   }
   const lines=[],pairs=new Set();
@@ -55,9 +57,9 @@ export function createScene({getMap,bindNode,element}){
   }frame(start);
  }
  function place(id,screenX,screenY){if(busy||!geometry||!points.has(id))return false;const map=getMap(),{bounds,layout,zoom,pan}=geometry;
-  const current=points.get(id),own=(o,k)=>o&&Object.hasOwn(o,k)?o[k]:null,existing=own(own(map.treePositions,map.focus),id)||{x:0,y:0};
-  if(!map.treePositions)map.treePositions=Object.create(null);if(!Object.hasOwn(map.treePositions,map.focus))Object.defineProperty(map.treePositions,map.focus,{value:Object.create(null),writable:true,enumerable:true,configurable:true});
-  Object.defineProperty(map.treePositions[map.focus],id,{value:{x:existing.x+(screenX-bounds.left-current.x)/(layout.step*zoom),y:existing.y+(screenY-bounds.top-current.y)/(layout.level*zoom)},writable:true,enumerable:true,configurable:true});render({pan,zoom});return true;
+  const current=points.get(id),own=(o,k)=>o&&Object.hasOwn(o,k)?o[k]:null,existing=own(manualPlacements(map),id)||{x:0,y:0};
+  if(!map.placements)map.placements=manualPlacements(map);
+  Object.defineProperty(map.placements,id,{value:{x:existing.x+(screenX-bounds.left-current.x)/(layout.step*zoom),y:existing.y+(screenY-bounds.top-current.y)/(layout.level*zoom)},writable:true,enumerable:true,configurable:true});render({pan,zoom});return true;
  }
- return{render,reset,place,get camera(){return geometry?{cx:geometry.cx,cy:geometry.cy}:null},get busy(){return busy}};
+ return{render,reset,place,recenter(){cameraAnchor=null},get camera(){return geometry?{cx:geometry.cx,cy:geometry.cy}:null},get busy(){return busy}};
 }

@@ -1,9 +1,9 @@
-import {importHubMaps} from './migration.js?v=16';
+import {importHubMaps} from './migration.js?v=17';
 await importHubMaps();
-import './install.js?v=16';
-import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=16';
-import {createScene} from './scene.js?v=16';
-import {attachSwipe} from './swipe-sheet.js?v=16';
+import './install.js?v=17';
+import {fresh,validate,uid,move,path,resetPlacement,toggleBranch} from './model.js?v=17';
+import {createScene} from './scene.js?v=17';
+import {attachSwipe} from './swipe-sheet.js?v=17';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 if(status.dataset.migration==='pending')status.textContent='Карты хаба не загружены · обнови страницу';
@@ -13,14 +13,14 @@ const scene=createScene({getMap:current,bindNode,element});
 
 function save(){try{if(loadError)throw Error('Сохранение недоступно: сначала скачай копию');localStorage.setItem(key,JSON.stringify(data));status.textContent=status.dataset.migration==='pending'?'Сохранено здесь · перенос из хаба ожидается':'Сохранено на устройстве';return true}catch{status.textContent='Не сохранено · скачай копию';return false}}
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
-function focus(id,remember=true){if(scene.busy)return;zoom=1;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);m.expanded=[...new Set([...(m.expanded||[]),...path(m,m.focus).map(n=>n.id),...path(m,id).map(n=>n.id)])];m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
+function focus(id,remember=true,expand=true){if(scene.busy)return;zoom=1;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);if(expand)m.expanded=[...new Set([...(m.expanded||[]),...path(m,m.focus).map(n=>n.id),...path(m,id).map(n=>n.id)])];m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
 function render(animate=false){
  const m=current(),n=m.nodes.find(v=>v.id===m.focus);
  refreshNote();scene.render({animate,pan,zoom});
 
 }
 let readingId=null;
-function activateNode(id){if(scene.busy)return;hideContext();if(id===current().focus)showNote(id);else focus(id)}
+function activateNode(id){if(scene.busy)return;hideContext();toggleBranch(current(),id);if(id===current().focus){save();render(true)}else focus(id,true,false)}
 function bindNode(b,id){
  b.onclick=e=>{if(e.detail===0)activateNode(id)};
  b.oncontextmenu=e=>{e.preventDefault();if(!scene.busy)openContext(id,b)};
@@ -41,7 +41,7 @@ function openContext(id,b){
 }
 function hideContext(){$('#context').hidden=true;contextId=null}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context,.node'))hideContext()});document.addEventListener('keydown',e=>{if(e.key==='Escape')hideContext()});
-for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action==='reset'){if(loadError)return;resetPlacement(current(),current().focus,id);validate(data);save();render(true)}else if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
+for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action==='reset'){if(loadError)return;resetPlacement(current(),current().focus,id);validate(data);save();render(true)}else if(b.dataset.action==='note')showNote(id);else if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
 function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#clear-note').hidden=action!=='note';$('#form-error').textContent='';$('#submit').textContent=action==='link'?'Связать':action==='add'?'Добавить':'Сохранить';
  const titles={add:'Новая тема',rename:'Название темы',note:'Конспект темы',move:'Перенести ветвь',link:'Связать с темой',newmap:'Новая карта',mapname:'Название карты'};$('#dialog-title').textContent=titles[action];
  const label=element('label',action==='note'?n.title:action==='add'?'Связь с темой «'+n.title+'»':action==='move'?'Новая родительская тема':action==='link'?'Дополнительная связь':'Название');label.htmlFor='value';fields.append(label);let input;
@@ -50,7 +50,7 @@ function edit(action,id){if(loadError){alert('Не удалось прочита
  if(action==='note')input.placeholder='Что это такое, где применяется, важные мысли…';input.id='value';fields.append(input);$('#dialog').showModal();if(action==='note'){input.addEventListener('input',sizeNote);sizeNote()}setTimeout(()=>input.focus(),30);
 }
 $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current(),n=m.nodes.find(v=>v.id===id),value=$('#value').value.trim();if(!value&&action!=='note')throw Error('Введи название');
- if(action==='add'){m.nodes.push({id:uid(),title:value,parent:id,note:''});m.focus=id}
+ if(action==='add'){m.nodes.push({id:uid(),title:value,parent:id,note:''});m.expanded=[...new Set([...(m.expanded||[]),...path(m,id).map(n=>n.id)])];m.focus=id}
  if(action==='rename'){n.title=value;if(n.id===m.root)m.title=value}
  if(action==='note')n.note=$('#value').value;
  if(action==='move'){move(m,id,value);scene.reset();}
@@ -61,8 +61,8 @@ $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current()
 $('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};zoom=1;scene.reset();save();$('#drawer').close();render()};const rename=element('button','Название','rename-map');rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};row.append(b,rename);list.append(row)}$('#drawer').showModal()};$('#close-menu').onclick=()=>$('#drawer').close();$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
 $('#export').onclick=()=>{const blob=new Blob([loadError&&failedRaw?failedRaw:JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download='mindmaps-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;localStorage.setItem(key,JSON.stringify(next));data=next;loadError=false;history=[];scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
-$('#home').onclick=()=>focus(current().root);
-$('#collapse-all').onclick=()=>{if(loadError)return;const m=current();m.expanded=[m.root];m.focus=m.root;pan={x:0,y:0};zoom=1;history=[];save();$('#drawer').close();render(true)};
+$('#home').onclick=$('#collapse-all').onclick=()=>{if(loadError)return;const m=current();m.expanded=[m.root];m.focus=m.root;pan={x:0,y:0};zoom=1;history=[];scene.recenter();save();$('#drawer').close();render(true)};
+function restorePlacement(raw){const old=JSON.parse(raw);if(old===null)delete current().placements;else current().placements=old}
 const canvas=$('#canvas');let drag=null,suppressGestureClick=false;
 const pointers=new Map();let pinch=null,pinching=false;
 const midpoint=()=>{const [a,b]=[...pointers.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};
@@ -71,7 +71,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType!=='touch'||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pointers.size===2){
-  if(drag){clearTimeout(drag.timer);if(drag.mode==='node')current().treePositions=JSON.parse(drag.before);drag=null;delete canvas.dataset.dragNode}
+  if(drag){clearTimeout(drag.timer);if(drag.mode==='node')restorePlacement(drag.before);drag=null;delete canvas.dataset.dragNode}
   hideContext();pinching=true;pinch=midpoint();
  }
  if(pinching){canvas.setPointerCapture(e.pointerId);e.preventDefault();e.stopImmediatePropagation()}
@@ -90,7 +90,7 @@ document.addEventListener('click',e=>{if(suppressGestureClick){suppressGestureCl
 canvas.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
  window.getSelection()?.removeAllRanges();const b=e.target.closest('.node');hideContext();
- const rect=b?.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan},node:b?.dataset.id,mode:b?'tap':'pan',timer:null,offset:rect?{x:e.clientX-rect.x-rect.width/2,y:e.clientY-rect.y-rect.height/2}:null,before:JSON.stringify(current().treePositions||{})};
+ const rect=b?.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan},node:b?.dataset.id,mode:b?'tap':'pan',timer:null,offset:rect?{x:e.clientX-rect.x-rect.width/2,y:e.clientY-rect.y-rect.height/2}:null,before:JSON.stringify(current().placements||null)};
  if(b)drag.timer=setTimeout(()=>{if(!drag)return;drag.mode='held';openContext(drag.node,document.querySelector('.node[data-id="'+CSS.escape(drag.node)+'"]'))},520);
  canvas.setPointerCapture(e.pointerId);e.preventDefault();
 });
@@ -107,7 +107,7 @@ canvas.addEventListener('pointermove',e=>{
 function endPointer(e){
  if(!drag||e.pointerId!==drag.pointer)return;const done=drag;drag=null;suppressGestureClick=true;setTimeout(()=>{suppressGestureClick=false},350);clearTimeout(done.timer);delete canvas.dataset.dragNode;
  if(done.mode==='node'){
-  if(e.type==='pointercancel')current().treePositions=JSON.parse(done.before);else{validate(data);save()}
+  if(e.type==='pointercancel')restorePlacement(done.before);else{validate(data);save()}
   render();
  }else if(done.mode==='tap'&&e.type==='pointerup')activateNode(done.node);
 }

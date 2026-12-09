@@ -57,3 +57,11 @@
 - User approves15 rigid camera and controlled expansion, but explicitly wants opened branches to stay open when another branch is selected. Persist validated expanded IDs; Home changes camera/focus without collapsing. Collapse only via the explicit drawer action.
 - Root topics surround the root in cardinal directions. Each root branch opens outward into its own sector, preserving earlier sectors world geometry when another opens. A root branch moved manually opens according to its actual direction. Default hierarchy edges must not cross, circles must not overlap.
 - Preserve15 pan/zoom/notes/drag behavior. Native Android loading splash is distinct from the launcher icon: manifest now supplies one large any raster, with the approved maskable launcher asset retained. Do not claim the actual installed Android splash is verified from headless tests or hide it behind a fake web loading screen.
+
+## Toggle/Home/forms17 (09.12 video1830)
+
+- User now explicitly wants Home to return to the root and collapse all opened descendants (root + first-level topics remain). This supersedes16 Home-keeps-expanded.
+- Short node tap toggles its descendants; a repeat tap never opens the notebook. Preserve unrelated expanded branches. Notebook opens from Hold→Конспект (and the existing explicit read shortcut). Context note action reads first, with Edit available.
+- Label the context dismissal «Скрыть меню», hierarchy move «Перенести ветвь». Do not confuse hierarchy reparenting with free placement.
+- Form control focus uses a single continuous rounded border, no external outline or nested shadow clipped by #fields. Test focused input, textarea and select with keyboard viewport.
+- Free positions are global validated placements, not chosen per focused view. Retain legacy positions/treePositions verbatim; resolve old treePositions deterministically. Compare relative node-to-parent world vectors through selection/reload, not absolute screen coordinates after camera recentering.

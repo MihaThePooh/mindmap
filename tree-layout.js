@@ -1,13 +1,15 @@
+import {manualPlacements} from './model.js?v=17';
 // Independent outward trees occupy separate sectors around the root. Expanding
 // another sector does not move previously opened branches in world coordinates.
-export function treeLayout(map,width){
+export function treeLayout(map,width,availableHeight=900){
  const byId=new Map(map.nodes.map(n=>[n.id,n])),children=new Map(map.nodes.map(n=>[n.id,[]]));
  for(const n of map.nodes)if(n.parent!==null)children.get(n.parent).push(n.id);
  const expanded=new Set([map.root]);
- for(const id of [...(map.expanded||[]),map.focus]){let at=byId.get(id);while(at){expanded.add(at.id);at=byId.get(at.parent)}}
+ for(const id of (map.expanded||[map.focus])){let at=byId.get(id);while(at){expanded.add(at.id);at=byId.get(at.parent)}}
+ let ancestor=byId.get(map.focus)?.parent;while(ancestor!==null&&ancestor!==undefined){expanded.add(ancestor);ancestor=byId.get(ancestor).parent}
  const size=width<360?64:width<600?74:88,step=size+(width<360?16:width<600?22:34),level=width<600?200:240;
- const own=(object,key)=>object&&Object.hasOwn(object,key)?object[key]:null,canonical=own(map.treePositions,map.root),offsets=own(map.treePositions,map.focus);
- const weights=new Map(),poses=new Map([[map.root,{x:0,y:0}]]),edges=[],roots=children.get(map.root),rx=Math.max(100,Math.min(240,(width-size)/2-14)),ry=width<600?180:210;
+ const own=(object,key)=>object&&Object.hasOwn(object,key)?object[key]:null,canonical=manualPlacements(map),offsets=canonical;
+ const weights=new Map(),poses=new Map([[map.root,{x:0,y:0}]]),edges=[],roots=children.get(map.root),rx=Math.max(100,Math.min(240,(width-size)/2-14)),ry=Math.max(100,Math.min(width<600?180:210,(availableHeight-size-40)/2));
  function measure(id){const kids=expanded.has(id)?children.get(id):[];const count=kids.length?kids.reduce((sum,k)=>sum+measure(k),0):1;weights.set(id,count);return count}
  for(const id of roots)measure(id);
  for(const [index,id] of roots.entries()){
@@ -19,13 +21,11 @@ export function treeLayout(map,width){
   }}
   place(id,0,1);
  }
- function adjust(id,dx,dy){const p=poses.get(id),alreadyCanonical=map.focus===map.root&&byId.get(id).parent===map.root,saved=alreadyCanonical?null:own(offsets,id);dx+=(saved?.x||0)*step;dy+=(saved?.y||0)*level;p.x+=dx;p.y+=dy;
+ function adjust(id,dx,dy){const p=poses.get(id),alreadyCanonical=byId.get(id).parent===map.root,saved=alreadyCanonical?null:own(offsets,id);dx+=(saved?.x||0)*step;dy+=(saved?.y||0)*level;p.x+=dx;p.y+=dy;
   if(expanded.has(id))for(const child of children.get(id))adjust(child,dx,dy);
  }
- // Freeze the camera anchor before current-view manual offsets, so dragging the
- // focused topic remains possible. Center its own immediate neighborhood.
- const neighborhood=[map.focus,...(expanded.has(map.focus)?children.get(map.focus):[])].map(id=>poses.get(id)),anchor={x:(Math.min(...neighborhood.map(p=>p.x))+Math.max(...neighborhood.map(p=>p.x)))/2,y:(Math.min(...neighborhood.map(p=>p.y))+Math.max(...neighborhood.map(p=>p.y)))/2};
  adjust(map.root,0,0);
+ const neighborhood=[map.focus,...(expanded.has(map.focus)?children.get(map.focus):[])].map(id=>poses.get(id)),anchor=map.focus===map.root?{...poses.get(map.root)}:{x:(Math.min(...neighborhood.map(p=>p.x))+Math.max(...neighborhood.map(p=>p.x)))/2,y:(Math.min(...neighborhood.map(p=>p.y))+Math.max(...neighborhood.map(p=>p.y)))/2};
  const cross=map.links.filter(([a,b])=>poses.has(a)&&poses.has(b));
  return{poses,anchor,edges,cross,size,step,level,expanded};
 }
