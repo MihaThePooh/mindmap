@@ -1,15 +1,15 @@
-import {manualPlacements,topicInk} from './model.js?v=20';
-import {treeLayout} from './tree-layout.js?v=20';
+import {manualPlacements,topicInk} from './model.js?v=21';
+import {treeLayout} from './tree-layout.js?v=21';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
-export function createScene({getMap,bindNode,element}){
+export function createScene({getMap,bindNode,element,onFrame}){
  const canvas=document.querySelector('#canvas'),nodeLayer=document.querySelector('#nodes'),edgeLayer=document.querySelector('#edges');
  const measure=document.createElement('canvas').getContext('2d');
  let mapId=null,view=null,points=new Map(),raf=0,generation=0,busy=false,geometry=null,cameraAnchor=null,dragPreview=null,field={x:0,y:0};
  function reset(){cancelAnimationFrame(raf);generation++;mapId=null;view=null;cameraAnchor=null;dragPreview=null;points.clear();busy=false;canvas.setAttribute('aria-busy','false')}
  function render({animate=false,pan,zoom=1}){
   const map=getMap();if(map.id!==mapId){reset();mapId=map.id}
-  cancelAnimationFrame(raf);const token=++generation,bounds=canvas.getBoundingClientRect(),topic=map.nodes.find(n=>n.id===map.focus),note=document.querySelector('#note-preview'),top=note.hidden?0:note.getBoundingClientRect().bottom-bounds.top+16,layout=treeLayout(map,bounds.width,bounds.height-top);
+  cancelAnimationFrame(raf);const token=++generation,bounds=canvas.getBoundingClientRect(),topic=map.nodes.find(n=>n.id===map.focus),top=0,layout=treeLayout(map,bounds.width,bounds.height-top);
   if(view!==map.focus||!cameraAnchor||geometry?.bounds.width!==bounds.width||geometry?.bounds.height!==bounds.height)cameraAnchor={...layout.anchor};layout.anchor=cameraAnchor;
   const cx=bounds.width/2,cy=(top+bounds.height)/2,active=layout.size+(bounds.width<360?16:24);
   const target=new Map([...layout.poses].map(([id,p])=>[id,{x:cx+(p.x-layout.anchor.x)*zoom+pan.x,y:cy+(p.y-layout.anchor.y)*zoom+pan.y,d:(id===map.focus?active:layout.size)*zoom,opacity:1}]));
@@ -38,7 +38,7 @@ export function createScene({getMap,bindNode,element}){
   for(const [a,b] of layout.edges)if(!(dragPreview?.id===b&&(dragPreview.detached||dragPreview.target)))edge(a,b);if(dragPreview?.target)edge(dragPreview.target,dragPreview.id,true);
   if(travel)for(const n of map.nodes)if(n.parent!==null&&old.has(n.id)&&old.has(n.parent))edge(n.parent,n.id);
   const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,d:a.d+(b.d-a.d)*t,opacity:a.opacity+(b.opacity-a.opacity)*t});
-  function draw(shown){points=shown;
+  function draw(shown){points=shown;onFrame?.(shown,{bounds,zoom,map,busy});
    for(const [id,parts] of buttons){const p=shown.get(id);if(!p)continue;const {button,caption,title,small,rows,textWidth}=parts;
     Object.assign(button.style,{left:p.x+'px',top:p.y+'px',opacity:p.opacity,pointerEvents:busy?'none':''});button.style.setProperty('--diameter',p.d+'px');button.classList.toggle('dragging',canvas.dataset.dragNode===id);
     const scale=Math.min(1.15+.35*Math.max(0,Math.min(1,(p.d/zoom-layout.size)/(active-layout.size))),Math.max(.5,Math.min((p.d/zoom-16)/textWidth,(p.d/zoom-22)/(rows*12+16))))*zoom,subScale=.7*zoom,titleHeight=rows*12*scale,smallHeight=small?12*subScale:0,gap=small?4*zoom:0,total=titleHeight+smallHeight+gap;
@@ -81,4 +81,59 @@ export function createScene({getMap,bindNode,element}){
  function clearPreview(){dragPreview=null}
  function descendants(map,id){const result=new Set([id]);let count=0;while(count!==result.size){count=result.size;for(const n of map.nodes)if(result.has(n.parent))result.add(n.id)}return result}
  return{render,reset,place,relation,dropTarget,preview,clearPreview,recenter(){cameraAnchor=null},get camera(){return geometry?{cx:geometry.cx,cy:geometry.cy}:null},get busy(){return busy}};
+}
+
+// Notebook geometry belongs to the same scene as its topic, not the viewport.
+export function notebookRect(p,c,z){
+ const r=p.d/2,gap=18*z,w=c.w*z,h=c.h*z;
+ if(c.side==='right')return{x:p.x+r+gap,y:p.y-r,w,h,bx:p.x+r,by:p.y};
+ if(c.side==='left')return{x:p.x-r-gap-w,y:p.y-r,w,h,bx:p.x-r,by:p.y};
+ return{x:p.x-r+c.offset*z,y:c.side==='top'?p.y-r-gap-h:p.y+r+gap,w,h,bx:p.x,by:p.y+(c.side==='top'?-r:r)};
+}
+export function defaultNotebook(points,id,bounds,z){
+ const p=points.get(id),r=p.d/2,gap=18*z,pad=14;
+ const free={right:bounds.width-p.x-r-gap-pad,left:p.x-r-gap-pad,top:p.y-r-gap-pad,bottom:bounds.height-p.y-r-gap-24};
+ const candidates=Object.entries(free).map(([side,space])=>{
+  const horizontal=side==='right'||side==='left',w=horizontal?Math.min(400*z,Math.max(180*z,space)):Math.min(400*z,bounds.width-28),h=horizontal?Math.min(360*z,Math.max(160*z,bounds.height-(p.y-r)-24)):Math.min(360*z,Math.max(160*z,space));
+  const c={side,w:Math.max(180,w/z),h:Math.max(160,h/z),offset:horizontal?0:(Math.max(pad,Math.min(bounds.width-pad-w,p.x-r))-(p.x-r))/z,open:false},q=notebookRect(p,c,z);
+  let penalty=Math.max(0,-q.x)*h+Math.max(0,q.x+w-bounds.width)*h+Math.max(0,-q.y)*w+Math.max(0,q.y+h-bounds.height)*w;
+  for(const [key,n] of points)if(key!==id){const overlapX=Math.max(0,Math.min(q.x+w,n.x+n.d/2)-Math.max(q.x,n.x-n.d/2)),overlapY=Math.max(0,Math.min(q.y+h,n.y+n.d/2)-Math.max(q.y,n.y-n.d/2));penalty+=overlapX*overlapY*3}
+  return{c,score:w*h-penalty*6+(horizontal?50000:0)};
+ });return candidates.sort((a,b)=>b.score-a.score)[0].c;
+}
+export function createNotebooks({getMap,element,save,onChange}){
+ const layer=document.querySelector('#notebooks'),records=new Map(),icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>';
+ let frame=null,seenMap=null;
+ const own=(o,k)=>o&&Object.hasOwn(o,k)?o[k]:null;
+ function commit(rec){clearTimeout(rec.timer);if(!rec.dirty)return true;rec.node.note=rec.text.value;if(!save()){rec.status.textContent='Не сохранено';return false}rec.dirty=false;rec.badge.classList.toggle('has-note',Boolean(rec.node.note));rec.status.textContent='Сохранено';return true}
+ function flush(){for(const rec of records.values())commit(rec)}
+ function config(id){return own(getMap().noteCards,id)}
+ function toggle(id){if(!frame)return;const m=getMap(),p=frame.points.get(id);if(!p)return;const rec=records.get(id);if(rec&&!commit(rec))return;let c=config(id);if(!c){c=defaultNotebook(frame.points,id,frame.bounds,frame.zoom);if(!m.noteCards)m.noteCards=Object.create(null);Object.defineProperty(m.noteCards,id,{value:c,writable:true,enumerable:true,configurable:true})}c.open=!c.open;save();onChange()}
+ function make(n){
+  const badge=element('button',undefined,'notebook notebook-badge');badge.type='button';badge.innerHTML=icon;badge.dataset.noteId=n.id;badge.setAttribute('aria-label','Конспект: '+n.title);
+  const wrap=element('div',undefined,'notebook notebook-wrap'),card=element('section',undefined,'notebook-card'),head=element('div',undefined,'notebook-head'),title=element('strong',n.title),close=element('button',undefined,'notebook-collapse');close.type='button';close.innerHTML=icon;close.setAttribute('aria-label','Свернуть конспект: '+n.title);head.append(title,close);
+  const text=element('textarea');text.maxLength=20000;text.value=n.note;text.setAttribute('aria-label','Конспект: '+n.title);text.placeholder='Запиши, что важно знать об этой теме…';
+  const actions=element('div',undefined,'notebook-actions'),clear=element('button','Очистить'),submit=element('button','Сохранить','primary'),status=element('span',undefined,'notebook-status'),resize=element('button','↘','notebook-resize');for(const b of [clear,submit,resize])b.type='button';resize.setAttribute('aria-label','Изменить размер конспекта');status.setAttribute('aria-live','polite');actions.append(clear,status,submit);card.append(head,text,actions,resize);wrap.append(card);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path');svg.classList.add('notebook-line');svg.setAttribute('aria-hidden','true');svg.append(line);layer.append(svg,wrap,badge);
+  const rec={node:n,badge,wrap,card,title,text,status,line,svg,close,dirty:false,timer:null,wasOpen:null};
+  badge.onclick=close.onclick=()=>toggle(n.id);text.oninput=()=>{rec.dirty=true;status.textContent='Изменения…';clearTimeout(rec.timer);rec.timer=setTimeout(()=>commit(rec),350)};text.onblur=()=>commit(rec);submit.onclick=()=>commit(rec);clear.onclick=()=>{text.value='';rec.dirty=true;commit(rec);text.focus({preventScroll:true})};
+  let sizing=null;
+  resize.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const c=config(n.id);sizing={x:e.clientX,y:e.clientY,w:c.w,h:c.h};resize.setPointerCapture(e.pointerId)};
+  resize.onpointermove=e=>{if(!sizing)return;const c=config(n.id);c.w=Math.max(180,Math.min(1600,sizing.w+(e.clientX-sizing.x)/frame.zoom));c.h=Math.max(160,Math.min(1600,sizing.h+(e.clientY-sizing.y)/frame.zoom));onChange()};
+  resize.onpointerup=()=>{if(sizing){sizing=null;save()}};resize.onpointercancel=()=>{if(sizing){Object.assign(config(n.id),{w:sizing.w,h:sizing.h});sizing=null;onChange()}};
+  resize.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);c.w=Math.max(180,Math.min(1600,c.w+(e.key==='ArrowRight'?16:e.key==='ArrowLeft'?-16:0)));c.h=Math.max(160,Math.min(1600,c.h+(e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0)));save();onChange()};return rec;
+ }
+ function draw(points,{bounds,zoom,map,busy}){
+  if(seenMap!==map){flush();for(const r of records.values()){clearTimeout(r.timer);r.badge.remove();r.wrap.remove();r.svg.remove()}records.clear();seenMap=map}
+  frame={points,bounds,zoom};
+  for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);rec.close.setAttribute('aria-label','Свернуть конспект: '+n.title);
+   if(!p||p.opacity<.01){rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';continue}
+   c=c||defaultNotebook(points,n.id,bounds,zoom);const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100)effective.w=Math.min(c.w,(bounds.width-28)/zoom);if(document.activeElement===rec.text)effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/zoom));const q=notebookRect(p,effective,zoom),open=Boolean(c.open);
+   rec.badge.hidden=rec.wrap.hidden=false;rec.svg.style.display='';rec.badge.setAttribute('aria-expanded',String(open));rec.badge.title=(open?'Свернуть':'Развернуть')+' конспект';Object.assign(rec.badge.style,{left:q.bx+'px',top:q.by+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:busy?'none':''});
+   Object.assign(rec.wrap.style,{left:q.x+'px',top:q.y+'px',width:effective.w+'px',height:effective.h+'px',transform:'scale('+zoom+')',opacity:p.opacity,pointerEvents:open&&!busy?'auto':'none'});
+   rec.card.style.transformOrigin=((q.bx-q.x)/zoom)+'px '+((q.by-q.y)/zoom)+'px';if(rec.wasOpen===null&&open)rec.card.getBoundingClientRect();rec.card.dataset.open=String(open);rec.wasOpen=open;rec.card.inert=!open;rec.badge.classList.toggle('has-note',Boolean(n.note));
+   const endX=c.side==='left'?q.x+q.w:c.side==='right'?q.x:Math.max(q.x+10*zoom,Math.min(q.x+q.w-10*zoom,q.bx)),endY=c.side==='top'?q.y+q.h:c.side==='bottom'?q.y:Math.max(q.y+16*zoom,Math.min(q.y+q.h-16*zoom,q.by));rec.line.setAttribute('d',`M${q.bx} ${q.by}L${endX} ${endY}`);rec.svg.style.opacity=open?p.opacity:0;
+  }
+ }
+ window.addEventListener('pagehide',flush);return{draw,toggle,flush};
 }

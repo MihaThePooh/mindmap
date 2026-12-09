@@ -84,3 +84,10 @@
 - Drawer: remove close cross, duplicate Collapse All, installed/install row and browser-storage footer. Home remains the collapse action. Keep export/import and the version footer. Retain the actual Hub ?install=1 install flow; install.js must tolerate no menu item.
 - «Твои карты:» toggles an indented map list plus Create, initially open. Rename/Delete use the same SVG pencil/bin as Tasks, with accessible names and mobile hit areas. Keep confirmation and transactional deletion behavior.
 - Between scope and HSV picker show «Выбранный цвет» and a rounded preview field matching scope width. Its fill tracks hue, SV touch/keyboard and reset immediately, before Save; choosing a draft color must not mutate saved map data.
+
+## Inline notebooks21 (09.12 video2026)
+
+- Notebook replaces the former reading modal/top preview. Hold→Конспект or the small document badge on a circle's edge toggles a connected rounded canvas card. Its opening/closing scales from the badge. Multiple topic cards may be open.
+- Keep existing node.note text untouched on startup. Optional validated noteCards stores side, dimensions, offset and open state. Default chooses nearby free viewport area, preferring clear left/right space with top edges aligned. A resize grip changes dimensions; preserve them through pan, zoom, reload and JSON.
+- Cards and their short connection lines share every scene frame, pan and uniform zoom with their owner. Hide cards/badges with collapsed branches. Do not rebuild active textareas during scene renders. Text editing/scrolling/resizing must never trigger topic dragging or canvas panning.
+- Auto-save edits, flush on blur/collapse/export/pagehide, retain draft in memory if storage fails. Preserve explicit Save/Clear. Keyboard viewport temporarily fits the focused card and keeps Save visible without overwriting stored dimensions. Test legacy note→inline toggle→edit→resize→pan/zoom→keyboard→reload→branch collapse.
