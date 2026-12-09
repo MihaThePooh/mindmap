@@ -166,3 +166,8 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 .notebook-tools .notebook-move{cursor:grab}.notebook-tools .moving{cursor:grabbing}.notebook-tools .notebook-resize{cursor:nwse-resize}
 #notebook-delete-panel .form-actions button{width:auto;min-width:100px;padding:12px 16px;border:0;border-radius:11px}
 #notebook-delete-confirm{margin-left:auto}
+
+.notebook-head{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px}
+.notebook-tools{align-self:flex-end}
+.notebook-head strong{display:block;width:100%;max-height:none;overflow:visible;line-height:1.35}
+.notebook-tools .notebook-resize{cursor:nesw-resize}

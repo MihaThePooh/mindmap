@@ -1,5 +1,5 @@
-import {manualPlacements,topicInk} from './model.js?v=22';
-import {treeLayout} from './tree-layout.js?v=22';
+import {manualPlacements,topicInk} from './model.js?v=23';
+import {treeLayout} from './tree-layout.js?v=23';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame}){
@@ -119,12 +119,12 @@ export function createNotebooks({getMap,element,save,onChange}){
  function make(n){
   const badge=element('button',undefined,'notebook notebook-badge');badge.type='button';badge.innerHTML=icon;badge.dataset.noteId=n.id;badge.setAttribute('aria-label','Конспект: '+n.title);
   const wrap=element('div',undefined,'notebook notebook-wrap'),card=element('section',undefined,'notebook-card'),head=element('div',undefined,'notebook-head'),title=element('strong',n.title),tools=element('div',undefined,'notebook-tools'),move=element('button',undefined,'notebook-move'),remove=element('button',undefined,'notebook-delete');
-  move.type=remove.type='button';move.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>';move.setAttribute('aria-label','Переместить конспект: удерживай и тяни');move.title='Удерживай и тяни, чтобы переместить';
-  remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg>';remove.setAttribute('aria-label','Удалить конспект');remove.title='Удалить конспект';tools.append(move,remove);head.append(title,tools);
+  move.type=remove.type='button';move.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9V3M9 6l3-3 3 3M15 12h6M18 9l3 3-3 3M12 15v6M9 18l3 3 3-3M9 12H3M6 9l-3 3 3 3"/></svg>';move.setAttribute('aria-label','Переместить конспект: удерживай и тяни');move.title='Удерживай и тяни, чтобы переместить';
+  remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg>';remove.setAttribute('aria-label','Удалить конспект');remove.title='Удалить конспект';tools.append(move,remove);head.append(tools,title);
   const text=element('textarea');text.maxLength=20000;text.value=n.note;text.setAttribute('aria-label','Конспект: '+n.title);text.placeholder='Запиши, что важно знать об этой теме…';
-  const actions=element('div',undefined,'notebook-actions'),clear=element('button','Очистить'),submit=element('button','Сохранить','primary'),status=element('span',undefined,'notebook-status'),resize=element('button',undefined,'notebook-resize');for(const b of [clear,submit,resize])b.type='button';resize.setAttribute('aria-label','Изменить размер конспекта');resize.title='Изменить размер';resize.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 20h5v-5M4 4l16 16"/></svg>';status.setAttribute('aria-live','polite');actions.append(clear,status,submit);tools.append(resize);card.append(head,text,actions);wrap.append(card);
+  const actions=element('div',undefined,'notebook-actions'),clear=element('button','Очистить'),submit=element('button','Сохранить','primary'),status=element('span',undefined,'notebook-status'),resize=element('button',undefined,'notebook-resize');for(const b of [clear,submit,resize])b.type='button';resize.setAttribute('aria-label','Изменить размер конспекта');resize.title='Изменить размер';resize.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14v5h5M14 5h5v5M5 19L19 5"/></svg>';status.setAttribute('aria-live','polite');actions.append(clear,status,submit);tools.append(resize);card.append(head,text,actions);wrap.append(card);
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path');svg.classList.add('notebook-line');svg.setAttribute('aria-hidden','true');svg.append(line);layer.append(svg,wrap,badge);
-  const rec={node:n,badge,wrap,card,title,text,status,line,svg,dirty:false,timer:null,wasOpen:null};
+  const rec={node:n,badge,wrap,card,title,text,status,line,svg,head,actions,dirty:false,timer:null,wasOpen:null};
   badge.onclick=()=>toggle(n.id);wrap.onpointerdown=()=>{front(n.id);save()};remove.onclick=()=>{pendingDelete={map:getMap(),node:n,id:n.id};document.querySelector('#notebook-delete-title').textContent='Удалить конспект темы «'+n.title+'»?';document.querySelector('#notebook-delete-error').textContent='';deletion.showModal()};text.oninput=()=>{rec.dirty=true;status.textContent='Изменения…';clearTimeout(rec.timer);rec.timer=setTimeout(()=>commit(rec),350)};text.onblur=()=>commit(rec);submit.onclick=()=>commit(rec);clear.onclick=()=>{text.value='';rec.dirty=true;commit(rec);text.focus({preventScroll:true})};
   let moving=null;
   move.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const c=config(n.id);moving={x:e.clientX,y:e.clientY,dx:c.dx||0,dy:c.dy||0,active:false,timer:null};moving.timer=setTimeout(()=>{if(moving){moving.active=true;move.classList.add('moving')}},350);move.setPointerCapture(e.pointerId)};
@@ -133,17 +133,17 @@ export function createNotebooks({getMap,element,save,onChange}){
   move.onpointerup=()=>endMove(false);move.onpointercancel=()=>endMove(true);move.onlostpointercapture=()=>endMove(true);
   move.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);c.dx=Math.max(-100000,Math.min(100000,(c.dx||0)+(e.key==='ArrowRight'?16:e.key==='ArrowLeft'?-16:0)));c.dy=Math.max(-100000,Math.min(100000,(c.dy||0)+(e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0)));save();onChange()};
   let sizing=null;
-  resize.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const c=config(n.id);sizing={x:e.clientX,y:e.clientY,w:c.w,h:c.h};resize.setPointerCapture(e.pointerId)};
-  resize.onpointermove=e=>{if(!sizing)return;const c=config(n.id);c.w=Math.max(180,Math.min(1600,sizing.w+(e.clientX-sizing.x)/frame.zoom));c.h=Math.max(160,Math.min(1600,sizing.h+(e.clientY-sizing.y)/frame.zoom));onChange()};
-  resize.onpointerup=()=>{if(sizing){sizing=null;save()}};resize.onpointercancel=()=>{if(sizing){Object.assign(config(n.id),{w:sizing.w,h:sizing.h});sizing=null;onChange()}};
-  resize.onlostpointercapture=resize.onpointercancel;resize.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);c.w=Math.max(180,Math.min(1600,c.w+(e.key==='ArrowRight'?16:e.key==='ArrowLeft'?-16:0)));c.h=Math.max(160,Math.min(1600,c.h+(e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0)));save();onChange()};return rec;
+  resize.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const c=config(n.id);sizing={x:e.clientX,y:e.clientY,start:{...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},original:{w:c.w,h:c.h,dx:c.dx||0,dy:c.dy||0}};resize.setPointerCapture(e.pointerId)};
+  resize.onpointermove=e=>{if(!sizing)return;const c=config(n.id);Object.assign(c,resizeNotebook(sizing.start,(e.clientX-sizing.x)/frame.zoom,(e.clientY-sizing.y)/frame.zoom));onChange()};
+  resize.onpointerup=()=>{if(sizing){sizing=null;save()}};resize.onpointercancel=()=>{if(sizing){Object.assign(config(n.id),sizing.original);sizing=null;onChange()}};
+  resize.onlostpointercapture=resize.onpointercancel;resize.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);Object.assign(c,resizeNotebook({...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},e.key==='ArrowLeft'?-16:e.key==='ArrowRight'?16:0,e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0));save();onChange()};return rec;
  }
  function draw(points,{bounds,zoom,map,busy}){
   if(seenMap!==map){flush();for(const r of records.values()){clearTimeout(r.timer);r.badge.remove();r.wrap.remove();r.svg.remove()}records.clear();seenMap=map;rank=Math.max(0,...Object.values(map.noteCards||{}).map(c=>c.order||0))}
   frame={points,bounds,zoom};
   for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);
    if(!p||p.opacity<.01){rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';continue}
-   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100)effective.w=Math.min(c.w,(bounds.width-28)/zoom);if(document.activeElement===rec.text)effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/zoom));const q=notebookRect(p,effective,zoom),open=Boolean(c.open);
+   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100)effective.w=Math.min(c.w,(bounds.width-28)/zoom);if(document.activeElement===rec.text)effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/zoom));rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+64}effective.h=Math.max(effective.h,rec.minHeight);const q=notebookRect(p,effective,zoom),open=Boolean(c.open);
    rec.badge.hidden=rec.wrap.hidden=false;rec.svg.style.display='';rec.badge.setAttribute('aria-expanded',String(open));rec.badge.title=(open?'Свернуть':'Развернуть')+' конспект';Object.assign(rec.badge.style,{left:q.bx+'px',top:q.by+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:busy?'none':''});
    Object.assign(rec.wrap.style,{left:q.x+'px',top:q.y+'px',width:effective.w+'px',height:effective.h+'px',transform:'scale('+zoom+')',opacity:p.opacity,pointerEvents:open&&!busy?'auto':'none'});
    rec.card.style.transformOrigin=((q.bx-q.x)/zoom)+'px '+((q.by-q.y)/zoom)+'px';if(rec.wasOpen===null&&open)rec.card.getBoundingClientRect();rec.card.dataset.open=String(open);rec.wasOpen=open;rec.card.inert=!open;rec.badge.classList.toggle('has-note',Boolean(n.note));
@@ -152,4 +152,10 @@ export function createNotebooks({getMap,element,save,onChange}){
   }
  }
  window.addEventListener('pagehide',flush);return{draw,toggle,flush};
+}
+
+// The right/top edges stay fixed while the user pulls the left/bottom corner.
+export function resizeNotebook(c,deltaX,deltaY){
+ const w=Math.max(180,Math.min(1600,c.w-deltaX)),h=Math.max(160,Math.min(1600,c.h+deltaY));
+ return{w,h,dx:Math.max(-100000,Math.min(100000,(c.dx||0)+(c.side==='left'?0:c.w-w))),dy:Math.max(-100000,Math.min(100000,(c.dy||0)+(c.side==='top'?h-c.h:0)))};
 }

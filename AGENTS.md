@@ -97,3 +97,9 @@
 - Remove the duplicate collapse button inside each note. The circle-edge document badge remains the toggle. Header tools are Move (hold350ms then drag), Delete (explicit Yes/No dialog), Resize. Move changes validated dx/dy card offsets, never topic placements/parent; preserve circle link through movement, pan, zoom and reload. Cancel restores offsets.
 - Delete removes only node.note and its noteCards entry; preserve the topic and hierarchy. Cancel must preserve content; on storage failure restore data and show an error in the confirmation dialog.
 - Opening or activating a card raises its complete unit (card, badge, connection) above older units. Persist validated order; opening order must not depend on map.nodes/DOM creation order. Test root→Docs→root, the overlap with Docs badge, activation of visible cards and reload.
+
+## Notebook title/resize23 (09.12 attached video2124)
+
+- Move icon must show four distinct arrowheads with gaps, not a joined diamond. Resize icon points bottom-left/top-right.
+- Toolbar is its own top row, with the full-width title in the following block. Let multiline titles grow; derive a minimum rendered card height so title, editable area and footer fit even at minimum stored dimensions. Cache measurements by width/title, not every animation frame.
+- Pointer and keyboard resize pull the left/bottom corner: left/down grows, right/up shrinks; preserve right/top edges for every side of the owner circle. Resize starts from actual rendered dimensions and Cancel restores the original stored dimensions/offsets. Topic geometry remains fixed.
