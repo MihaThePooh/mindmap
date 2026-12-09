@@ -1,5 +1,5 @@
-import {manualPlacements,topicInk} from './model.js?v=23';
-import {treeLayout} from './tree-layout.js?v=23';
+import {manualPlacements,topicInk} from './model.js?v=24';
+import {treeLayout} from './tree-layout.js?v=24';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame}){
@@ -88,8 +88,9 @@ export function notebookRect(p,c,z){
  const r=p.d/2,gap=18*z,w=c.w*z,h=c.h*z;
  let x=c.side==='right'?p.x+r+gap:c.side==='left'?p.x-r-gap-w:p.x-r+c.offset*z,y=c.side==='top'?p.y-r-gap-h:c.side==='bottom'?p.y+r+gap:p.y-r;
  x+=(c.dx||0)*z;y+=(c.dy||0)*z;
- let ex=Math.max(x,Math.min(x+w,p.x)),ey=Math.max(y,Math.min(y+h,p.y));
- if(ex===p.x&&ey===p.y){const edges=[{d:p.x-x,x,y:p.y},{d:x+w-p.x,x:x+w,y:p.y},{d:p.y-y,x:p.x,y},{d:y+h-p.y,x:p.x,y:y+h}].sort((a,b)=>a.d-b.d);ex=edges[0].x;ey=edges[0].y}
+ // Project onto the rounded border rather than the invisible square corner.
+ const radius=Math.min(16*z,w/2,h/2),cx=Math.max(x+radius,Math.min(x+w-radius,p.x)),cy=Math.max(y+radius,Math.min(y+h-radius,p.y)),vx=p.x-cx,vy=p.y-cy,length=Math.hypot(vx,vy);
+ let ex,ey;if(length){ex=cx+vx*radius/length;ey=cy+vy*radius/length}else{const edges=[{d:p.x-x,x,y:p.y},{d:x+w-p.x,x:x+w,y:p.y},{d:p.y-y,x:p.x,y},{d:y+h-p.y,x:p.x,y:y+h}].sort((a,b)=>a.d-b.d);ex=edges[0].x;ey=edges[0].y}
  const angle=Math.atan2(ey-p.y,ex-p.x);return{x,y,w,h,bx:p.x+Math.cos(angle)*r,by:p.y+Math.sin(angle)*r,ex,ey};
 }
 export function defaultNotebook(points,id,bounds,z){
@@ -143,7 +144,7 @@ export function createNotebooks({getMap,element,save,onChange}){
   frame={points,bounds,zoom};
   for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);
    if(!p||p.opacity<.01){rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';continue}
-   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100)effective.w=Math.min(c.w,(bounds.width-28)/zoom);if(document.activeElement===rec.text)effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/zoom));rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+64}effective.h=Math.max(effective.h,rec.minHeight);const q=notebookRect(p,effective,zoom),open=Boolean(c.open);
+   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100)effective.w=Math.min(c.w,(bounds.width-28)/zoom);if(document.activeElement===rec.text)effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/zoom));rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26}effective.h=Math.max(effective.h,rec.minHeight);const q=notebookRect(p,effective,zoom),open=Boolean(c.open);
    rec.badge.hidden=rec.wrap.hidden=false;rec.svg.style.display='';rec.badge.setAttribute('aria-expanded',String(open));rec.badge.title=(open?'Свернуть':'Развернуть')+' конспект';Object.assign(rec.badge.style,{left:q.bx+'px',top:q.by+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:busy?'none':''});
    Object.assign(rec.wrap.style,{left:q.x+'px',top:q.y+'px',width:effective.w+'px',height:effective.h+'px',transform:'scale('+zoom+')',opacity:p.opacity,pointerEvents:open&&!busy?'auto':'none'});
    rec.card.style.transformOrigin=((q.bx-q.x)/zoom)+'px '+((q.by-q.y)/zoom)+'px';if(rec.wasOpen===null&&open)rec.card.getBoundingClientRect();rec.card.dataset.open=String(open);rec.wasOpen=open;rec.card.inert=!open;rec.badge.classList.toggle('has-note',Boolean(n.note));

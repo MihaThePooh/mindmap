@@ -171,3 +171,10 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 .notebook-tools{align-self:flex-end}
 .notebook-head strong{display:block;width:100%;max-height:none;overflow:visible;line-height:1.35}
 .notebook-tools .notebook-resize{cursor:nesw-resize}
+
+.notebook-card{padding:0;gap:0;--notebook-border:#aec5b6;border-color:var(--notebook-border)}
+.notebook-head{gap:0}
+.notebook-tools{align-self:stretch;justify-content:flex-end;padding:4px 6px;border-bottom:1px solid var(--notebook-border)}
+.notebook-head strong{padding:10px 12px 0}
+.notebook textarea{padding:8px 12px}
+.notebook-actions{padding:6px 8px;border-top:1px solid var(--notebook-border)}

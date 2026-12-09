@@ -103,3 +103,8 @@
 - Move icon must show four distinct arrowheads with gaps, not a joined diamond. Resize icon points bottom-left/top-right.
 - Toolbar is its own top row, with the full-width title in the following block. Let multiline titles grow; derive a minimum rendered card height so title, editable area and footer fit even at minimum stored dimensions. Cache measurements by width/title, not every animation frame.
 - Pointer and keyboard resize pull the left/bottom corner: left/down grows, right/up shrinks; preserve right/top edges for every side of the owner circle. Resize starts from actual rendered dimensions and Cancel restores the original stored dimensions/offsets. Topic geometry remains fixed.
+
+## Notebook border/zones24 (09.12 attached video2142)
+
+- Diagonal connections must hit the visible rounded contour, not an invisible bounding-box corner. Project the closest point onto the radius16 rounded rectangle and verify SVG endpoint against CSS border at different zoom levels.
+- Compact toolbar/footer insets. Full-width border-colored separators below the top tools and above Clear/Save divide controls from content. Keep title below the toolbar; text retains its own padding. Update rendered minimum-height overhead when removing the old outer padding/gaps.
