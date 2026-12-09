@@ -91,3 +91,9 @@
 - Keep existing node.note text untouched on startup. Optional validated noteCards stores side, dimensions, offset and open state. Default chooses nearby free viewport area, preferring clear left/right space with top edges aligned. A resize grip changes dimensions; preserve them through pan, zoom, reload and JSON.
 - Cards and their short connection lines share every scene frame, pan and uniform zoom with their owner. Hide cards/badges with collapsed branches. Do not rebuild active textareas during scene renders. Text editing/scrolling/resizing must never trigger topic dragging or canvas panning.
 - Auto-save edits, flush on blur/collapse/export/pagehide, retain draft in memory if storage fails. Preserve explicit Save/Clear. Keyboard viewport temporarily fits the focused card and keeps Save visible without overwriting stored dimensions. Test legacy note→inline toggle→edit→resize→pan/zoom→keyboard→reload→branch collapse.
+
+## Notebook controls/layers22 (09.12 video2046)
+
+- Remove the duplicate collapse button inside each note. The circle-edge document badge remains the toggle. Header tools are Move (hold350ms then drag), Delete (explicit Yes/No dialog), Resize. Move changes validated dx/dy card offsets, never topic placements/parent; preserve circle link through movement, pan, zoom and reload. Cancel restores offsets.
+- Delete removes only node.note and its noteCards entry; preserve the topic and hierarchy. Cancel must preserve content; on storage failure restore data and show an error in the confirmation dialog.
+- Opening or activating a card raises its complete unit (card, badge, connection) above older units. Persist validated order; opening order must not depend on map.nodes/DOM creation order. Test root→Docs→root, the overlap with Docs badge, activation of visible cards and reload.
