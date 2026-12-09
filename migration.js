@@ -1,4 +1,4 @@
-import {validate,uid} from './model.js?v=15';
+import {validate,uid} from './model.js?v=16';
 const KEY='mindmaps-preview-v1',MARK='mindmap.hub-import.v1';
 export function mergeMaps(local,incoming){
  const result=local?validate(structuredClone(local)):{version:1,currentMap:incoming.currentMap,maps:[]},source=validate(structuredClone(incoming));

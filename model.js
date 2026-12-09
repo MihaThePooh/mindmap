@@ -11,6 +11,7 @@ export function validate(data){
   const ids=new Map();for(const n of m.nodes){check(typeof n.id==='string'&&!ids.has(n.id),'Повторяющийся идентификатор темы');ids.set(n.id,n);check(typeof n.title==='string'&&n.title.trim()&&n.title.length<=120&&typeof n.note==='string'&&n.note.length<=20000,'Некорректная тема')}
   check(ids.has(m.root)&&ids.get(m.root).parent===null&&ids.has(m.focus),'Не найдена главная тема');
   for(const n of m.nodes){const seen=new Set();let at=n;while(at.parent!==null){check(!seen.has(at.id),'Нельзя замыкать ветви в круг');seen.add(at.id);check(ids.has(at.parent),'Не найдена родительская тема');at=ids.get(at.parent)}check(at.id===m.root,'Тема не связана с картой')}
+  if(m.expanded!==undefined)check(Array.isArray(m.expanded)&&m.expanded.length<=m.nodes.length&&new Set(m.expanded).size===m.expanded.length&&m.expanded.every(id=>ids.has(id)),'Некорректные раскрытые ветви');
   for(const field of ['positions','treePositions']){
   if(m[field]!==undefined){
    check(m[field]&&typeof m[field]==='object'&&!Array.isArray(m[field]),'Некорректные положения тем');let placements=0;

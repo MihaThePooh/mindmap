@@ -1,9 +1,9 @@
-import {importHubMaps} from './migration.js?v=15';
+import {importHubMaps} from './migration.js?v=16';
 await importHubMaps();
-import './install.js?v=15';
-import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=15';
-import {createScene} from './scene.js?v=15';
-import {attachSwipe} from './swipe-sheet.js?v=15';
+import './install.js?v=16';
+import {fresh,validate,uid,move,path,resetPlacement} from './model.js?v=16';
+import {createScene} from './scene.js?v=16';
+import {attachSwipe} from './swipe-sheet.js?v=16';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 if(status.dataset.migration==='pending')status.textContent='Карты хаба не загружены · обнови страницу';
@@ -13,7 +13,7 @@ const scene=createScene({getMap:current,bindNode,element});
 
 function save(){try{if(loadError)throw Error('Сохранение недоступно: сначала скачай копию');localStorage.setItem(key,JSON.stringify(data));status.textContent=status.dataset.migration==='pending'?'Сохранено здесь · перенос из хаба ожидается':'Сохранено на устройстве';return true}catch{status.textContent='Не сохранено · скачай копию';return false}}
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
-function focus(id,remember=true){if(scene.busy)return;zoom=1;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
+function focus(id,remember=true){if(scene.busy)return;zoom=1;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);m.expanded=[...new Set([...(m.expanded||[]),...path(m,m.focus).map(n=>n.id),...path(m,id).map(n=>n.id)])];m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
 function render(animate=false){
  const m=current(),n=m.nodes.find(v=>v.id===m.focus);
  refreshNote();scene.render({animate,pan,zoom});
@@ -62,6 +62,7 @@ $('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext
 $('#export').onclick=()=>{const blob=new Blob([loadError&&failedRaw?failedRaw:JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download='mindmaps-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;localStorage.setItem(key,JSON.stringify(next));data=next;loadError=false;history=[];scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
 $('#home').onclick=()=>focus(current().root);
+$('#collapse-all').onclick=()=>{if(loadError)return;const m=current();m.expanded=[m.root];m.focus=m.root;pan={x:0,y:0};zoom=1;history=[];save();$('#drawer').close();render(true)};
 const canvas=$('#canvas');let drag=null,suppressGestureClick=false;
 const pointers=new Map();let pinch=null,pinching=false;
 const midpoint=()=>{const [a,b]=[...pointers.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};

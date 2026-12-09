@@ -51,3 +51,9 @@
 - Automatic layout allocates disjoint subtree columns in level rows. No overlapping default circles or crossing default tree edges; inspect actual mobile screenshots at root/Tech/MMA/Electrodes.
 - Pan is an exact rigid translation; pinch is uniform scaling of the same scene. Neither gesture may recompute the layout, resize one circle independently or expose closed branches.
 - Use optional validated treePositions for new manual placements, retaining legacy positions verbatim. Dragging a node moves its visible descendants together. Reset is reversible within the current view; notes/import/export and old saves must remain compatible.
+
+## Persistent directional branches16 (09.12 video12pgEcXS...)
+
+- User approves15 rigid camera and controlled expansion, but explicitly wants opened branches to stay open when another branch is selected. Persist validated expanded IDs; Home changes camera/focus without collapsing. Collapse only via the explicit drawer action.
+- Root topics surround the root in cardinal directions. Each root branch opens outward into its own sector, preserving earlier sectors world geometry when another opens. A root branch moved manually opens according to its actual direction. Default hierarchy edges must not cross, circles must not overlap.
+- Preserve15 pan/zoom/notes/drag behavior. Native Android loading splash is distinct from the launcher icon: manifest now supplies one large any raster, with the approved maskable launcher asset retained. Do not claim the actual installed Android splash is verified from headless tests or hide it behind a fake web loading screen.

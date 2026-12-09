@@ -1,4 +1,4 @@
-import {treeLayout} from './tree-layout.js?v=15';
+import {treeLayout} from './tree-layout.js?v=16';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element}){
@@ -9,7 +9,7 @@ export function createScene({getMap,bindNode,element}){
  function render({animate=false,pan,zoom=1}){
   const map=getMap();if(map.id!==mapId){reset();mapId=map.id}
   cancelAnimationFrame(raf);const token=++generation,bounds=canvas.getBoundingClientRect(),layout=treeLayout(map,bounds.width),topic=map.nodes.find(n=>n.id===map.focus),note=document.querySelector('#note-preview');
-  const cx=bounds.width/2,cy=Math.max(bounds.height*.48,(note.hidden?0:note.getBoundingClientRect().bottom-bounds.top)+layout.level+layout.size/2+24),active=layout.size+(bounds.width<360?16:24);
+  const cx=bounds.width/2,cy=((note.hidden?0:note.getBoundingClientRect().bottom-bounds.top+16)+bounds.height)/2,active=layout.size+(bounds.width<360?16:24);
   const target=new Map([...layout.poses].map(([id,p])=>[id,{x:cx+(p.x-layout.anchor.x)*zoom+pan.x,y:cy+(p.y-layout.anchor.y)*zoom+pan.y,d:(id===map.focus?active:layout.size)*zoom,opacity:1}]));
   geometry={bounds,cx,cy,layout,pan:{...pan},zoom};
   const old=new Map(points),changed=old.size!==target.size||[...target].some(([id,p])=>{const before=old.get(id);return !before||Math.hypot(p.x-before.x,p.y-before.y)>.5||Math.abs(p.d-before.d)>.5}),travel=Boolean(animate&&view&&changed&&!matchMedia('(prefers-reduced-motion:reduce)').matches),ids=new Set([...target.keys(),...(travel?[...old.keys()]:[])]),buttons=new Map();
