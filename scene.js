@@ -1,5 +1,5 @@
-import {manualPlacements,topicInk} from './model.js?v=24';
-import {treeLayout} from './tree-layout.js?v=24';
+import {manualPlacements,topicInk} from './model.js?v=25';
+import {treeLayout} from './tree-layout.js?v=25';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame}){
@@ -142,7 +142,7 @@ export function createNotebooks({getMap,element,save,onChange}){
  function draw(points,{bounds,zoom,map,busy}){
   if(seenMap!==map){flush();for(const r of records.values()){clearTimeout(r.timer);r.badge.remove();r.wrap.remove();r.svg.remove()}records.clear();seenMap=map;rank=Math.max(0,...Object.values(map.noteCards||{}).map(c=>c.order||0))}
   frame={points,bounds,zoom};
-  for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);
+  for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;const noteColor=n.color||'#aec5b6';rec.card.style.setProperty('--notebook-border',noteColor);rec.line.style.stroke=noteColor;rec.badge.style.borderColor=noteColor;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);
    if(!p||p.opacity<.01){rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';continue}
    c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100)effective.w=Math.min(c.w,(bounds.width-28)/zoom);if(document.activeElement===rec.text)effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/zoom));rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26}effective.h=Math.max(effective.h,rec.minHeight);const q=notebookRect(p,effective,zoom),open=Boolean(c.open);
    rec.badge.hidden=rec.wrap.hidden=false;rec.svg.style.display='';rec.badge.setAttribute('aria-expanded',String(open));rec.badge.title=(open?'Свернуть':'Развернуть')+' конспект';Object.assign(rec.badge.style,{left:q.bx+'px',top:q.by+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:busy?'none':''});

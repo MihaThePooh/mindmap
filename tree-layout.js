@@ -1,4 +1,4 @@
-import {manualPlacements} from './model.js?v=24';
+import {manualPlacements} from './model.js?v=25';
 // Independent outward trees occupy separate sectors around the root. Expanding
 // another sector does not move previously opened branches in world coordinates.
 export function treeLayout(map,width,availableHeight=900){

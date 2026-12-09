@@ -108,3 +108,7 @@
 
 - Diagonal connections must hit the visible rounded contour, not an invisible bounding-box corner. Project the closest point onto the radius16 rounded rectangle and verify SVG endpoint against CSS border at different zoom levels.
 - Compact toolbar/footer insets. Full-width border-colored separators below the top tools and above Clear/Save divide controls from content. Keep title below the toolbar; text retains its own padding. Update rendered minimum-height overhead when removing the old outer padding/gaps.
+
+## Notebook color25 (09.12 voice)
+
+- A topic's custom color also colors its notebook frame, both control dividers, circle-edge badge border and connector. Update already open/closed cards immediately on individual/all-topic color changes. Reset removes the custom color and restores the existing neutral border. Do not recolor the note text/paper or unrelated graph edges. Test existing colored saves, changing one/all colors, reload and reset.
