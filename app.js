@@ -1,13 +1,13 @@
-import {importHubMaps} from './migration.js?v=25';
+import {importHubMaps} from './migration.js?v=26';
 await importHubMaps();
-import './install.js?v=25';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch} from './model.js?v=25';
-import {createScene,createNotebooks} from './scene.js?v=25';
-import {attachSwipe} from './swipe-sheet.js?v=25';
+import './install.js?v=26';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch} from './model.js?v=26';
+import {createScene,createNotebooks} from './scene.js?v=26';
+import {attachSwipe} from './swipe-sheet.js?v=26';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 if(status.dataset.migration==='pending')status.textContent='Карты хаба не загружены · обнови страницу';
-export const VERSION=25;$('#version').textContent='Версия '+VERSION;
+export const VERSION=26;$('#version').textContent='Версия '+VERSION;
 let history=[],zoom=1,pan={x:0,y:0},contextId=null,job=null,contextSerial=0,contextFrame=0,contextClosing=false,contextSource=null;
 const current=()=>data.maps.find(m=>m.id===data.currentMap);
 const notebooks=createNotebooks({getMap:current,element,save,onChange:()=>render()});

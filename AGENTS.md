@@ -112,3 +112,7 @@
 ## Notebook color25 (09.12 voice)
 
 - A topic's custom color also colors its notebook frame, both control dividers, circle-edge badge border and connector. Update already open/closed cards immediately on individual/all-topic color changes. Reset removes the custom color and restores the existing neutral border. Do not recolor the note text/paper or unrelated graph edges. Test existing colored saves, changing one/all colors, reload and reset.
+
+## Neutral notebook borders26 (user reversal)
+
+- User rejected25 colored notebook borders. Restore neutral frame/separators #aec5b6 and original connector/badge outline #8da99c regardless of topic color. Keep all earlier geometry, zone separators, compact insets and topic colors.
