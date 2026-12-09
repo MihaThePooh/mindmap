@@ -178,3 +178,8 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 .notebook-head strong{padding:10px 12px 0}
 .notebook textarea{padding:8px 12px}
 .notebook-actions{padding:6px 8px;border-top:1px solid var(--notebook-border)}
+
+/* Home is the escape hatch even when a notebook covers the whole canvas. */
+.canvas-tools{z-index:15}
+/* Captions are positioned independently; padding must not impose a zoom floor. */
+.node,.node.active{padding:0}

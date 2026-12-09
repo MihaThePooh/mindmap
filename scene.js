@@ -1,5 +1,5 @@
-import {manualPlacements,topicInk} from './model.js?v=26';
-import {treeLayout} from './tree-layout.js?v=26';
+import {manualPlacements,topicInk} from './model.js?v=27';
+import {treeLayout} from './tree-layout.js?v=27';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame}){
@@ -137,22 +137,22 @@ export function createNotebooks({getMap,element,save,onChange}){
   resize.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const c=config(n.id);sizing={x:e.clientX,y:e.clientY,start:{...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},original:{w:c.w,h:c.h,dx:c.dx||0,dy:c.dy||0}};resize.setPointerCapture(e.pointerId)};
   resize.onpointermove=e=>{if(!sizing)return;const c=config(n.id);Object.assign(c,resizeNotebook(sizing.start,(e.clientX-sizing.x)/frame.zoom,(e.clientY-sizing.y)/frame.zoom));onChange()};
   resize.onpointerup=()=>{if(sizing){sizing=null;save()}};resize.onpointercancel=()=>{if(sizing){Object.assign(config(n.id),sizing.original);sizing=null;onChange()}};
-  resize.onlostpointercapture=resize.onpointercancel;resize.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);Object.assign(c,resizeNotebook({...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},e.key==='ArrowLeft'?-16:e.key==='ArrowRight'?16:0,e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0));save();onChange()};return rec;
+  resize.onlostpointercapture=resize.onpointercancel;resize.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);Object.assign(c,resizeNotebook({...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},e.key==='ArrowLeft'?-16:e.key==='ArrowRight'?16:0,e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0));save();onChange()};rec.cancelGestures=()=>{endMove(true);resize.onpointercancel()};return rec;
  }
  function draw(points,{bounds,zoom,map,busy}){
   if(seenMap!==map){flush();for(const r of records.values()){clearTimeout(r.timer);r.badge.remove();r.wrap.remove();r.svg.remove()}records.clear();seenMap=map;rank=Math.max(0,...Object.values(map.noteCards||{}).map(c=>c.order||0))}
   frame={points,bounds,zoom};
   for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);
    if(!p||p.opacity<.01){rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';continue}
-   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100)effective.w=Math.min(c.w,(bounds.width-28)/zoom);if(document.activeElement===rec.text)effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/zoom));rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26}effective.h=Math.max(effective.h,rec.minHeight);const q=notebookRect(p,effective,zoom),open=Boolean(c.open);
+   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const open=Boolean(c.open),now=performance.now();if(rec.wasOpen===true&&!open){rec.closingZoom=rec.renderZoom||zoom;rec.closingWidth=rec.renderWidth;rec.closingHeight=rec.renderHeight;rec.closingUntil=now+240}if(open)rec.closingUntil=0;const cardZoom=!open&&now<rec.closingUntil?rec.closingZoom:zoom;rec.renderZoom=cardZoom;const effective={...c};if(document.activeElement===rec.text&&(window.visualViewport?.height||innerHeight)<innerHeight-100){effective.w=Math.min(c.w,(bounds.width-28)/cardZoom);effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/cardZoom))}if(!open&&now<rec.closingUntil){effective.w=rec.closingWidth||effective.w;effective.h=rec.closingHeight||effective.h}rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26}effective.h=Math.max(effective.h,rec.minHeight);rec.renderWidth=effective.w;rec.renderHeight=effective.h;const q=notebookRect(p,effective,cardZoom);
    rec.badge.hidden=rec.wrap.hidden=false;rec.svg.style.display='';rec.badge.setAttribute('aria-expanded',String(open));rec.badge.title=(open?'Свернуть':'Развернуть')+' конспект';Object.assign(rec.badge.style,{left:q.bx+'px',top:q.by+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:busy?'none':''});
-   Object.assign(rec.wrap.style,{left:q.x+'px',top:q.y+'px',width:effective.w+'px',height:effective.h+'px',transform:'scale('+zoom+')',opacity:p.opacity,pointerEvents:open&&!busy?'auto':'none'});
-   rec.card.style.transformOrigin=((q.bx-q.x)/zoom)+'px '+((q.by-q.y)/zoom)+'px';if(rec.wasOpen===null&&open)rec.card.getBoundingClientRect();rec.card.dataset.open=String(open);rec.wasOpen=open;rec.card.inert=!open;rec.badge.classList.toggle('has-note',Boolean(n.note));
+   Object.assign(rec.wrap.style,{left:q.x+'px',top:q.y+'px',width:effective.w+'px',height:effective.h+'px',transform:'scale('+cardZoom+')',opacity:p.opacity,pointerEvents:open&&!busy?'auto':'none'});
+   rec.card.style.transformOrigin=((q.bx-q.x)/cardZoom)+'px '+((q.by-q.y)/cardZoom)+'px';if(rec.wasOpen===null&&open)rec.card.getBoundingClientRect();rec.card.dataset.open=String(open);rec.wasOpen=open;rec.card.inert=!open;rec.badge.classList.toggle('has-note',Boolean(n.note));
    rec.line.setAttribute('d',`M${q.bx} ${q.by}L${q.ex} ${q.ey}`);rec.svg.style.opacity=open?p.opacity:0;
 
   }
  }
- window.addEventListener('pagehide',flush);return{draw,toggle,flush};
+ window.addEventListener('pagehide',flush);return{draw,toggle,flush,cancelGestures(){for(const rec of records.values())rec.cancelGestures?.()}};
 }
 
 // The right/top edges stay fixed while the user pulls the left/bottom corner.

@@ -116,3 +116,12 @@
 ## Neutral notebook borders26 (user reversal)
 
 - User rejected25 colored notebook borders. Restore neutral frame/separators #aec5b6 and original connector/badge outline #8da99c regardless of topic color. Keep all earlier geometry, zone separators, compact insets and topic colors.
+
+## Home/oversized notebook gestures27 (attached video2309)
+
+- Home is the canvas escape hatch: keep it above notebook/card/badge/line stacking contexts and radial actions (tools z15, notebooks z6, header z20). Home cancels pending gestures, flushes text, dismisses context, closes every noteCard, collapses all branches to root+first-level, resets camera/zoom and persists closure.
+- Two-finger pan/pinch must work over textareas/buttons/cards, even if a huge card covers every canvas pixel. Capture both pointers on the canvas; cancel pending card move/resize and node drags. Prevent native multi-touch gestures while preserving native one-finger text scrolling. Touch-event fallback takes over after native textarea scrolling cancels PointerEvents. Ctrl-wheel also zooms over cards.
+- Minimum map zoom is now0.15 (max1.5) so a1600px note can fit mobile screens; captions are absolute, so circle padding must not impose a24px minimum size. Focus alone must not shrink a huge card: temporary fitting applies only when the keyboard reduces the visual viewport.
+- Reproduce zoom-in covering the viewport→multi-step zoom-out over the editor→actual Home tap→reload. Check hit-testing, uniform card/node scale, browser visualViewport.scale unchanged, pending text saved and every card.closed. Also test one-finger native text scroll followed by adding a second finger.
+
+- While Home resets camera zoom, closing cards must retain their last rendered scale/dimensions until the collapse finishes; otherwise a240px overview card flashes at1600px. Sample intermediate visible card bounds, not only final closed state. Keyboard/programmatic Home activation (detail0) must not be blocked by the synthetic touch-click guard.
