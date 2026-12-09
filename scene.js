@@ -1,5 +1,5 @@
-import {manualPlacements,topicInk} from './model.js?v=27';
-import {treeLayout} from './tree-layout.js?v=27';
+import {manualPlacements,topicInk} from './model.js?v=28';
+import {treeLayout} from './tree-layout.js?v=28';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame}){
@@ -112,7 +112,7 @@ export function createNotebooks({getMap,element,save,onChange}){
  document.querySelector('#notebook-delete-confirm').onclick=()=>{if(!pendingDelete)return;const {map,node,id}=pendingDelete,rec=records.get(id),oldText=node.note,oldCard=map.noteCards?.[id];if(rec){clearTimeout(rec.timer);rec.dirty=false}node.note='';delete map.noteCards[id];if(!Object.keys(map.noteCards).length)delete map.noteCards;if(!save()){node.note=oldText;if(!map.noteCards)map.noteCards=Object.create(null);Object.defineProperty(map.noteCards,id,{value:oldCard,writable:true,enumerable:true,configurable:true});if(rec){rec.dirty=true;rec.status.textContent='Не удалось удалить'}document.querySelector('#notebook-delete-error').textContent='Не удалось удалить: сохранение недоступно.';return}if(rec){rec.badge.remove();rec.wrap.remove();rec.svg.remove();records.delete(id)}pendingDelete=null;deletion.close();onChange()};
  const own=(o,k)=>o&&Object.hasOwn(o,k)?o[k]:null;
  function commit(rec){clearTimeout(rec.timer);if(!rec.dirty)return true;rec.node.note=rec.text.value;if(!save()){rec.status.textContent='Не сохранено';return false}rec.dirty=false;rec.badge.classList.toggle('has-note',Boolean(rec.node.note));rec.status.textContent='Сохранено';return true}
- function flush(){for(const rec of records.values())commit(rec)}
+ function flush(){let ok=true;for(const rec of records.values())if(!commit(rec))ok=false;return ok}
  function config(id){return own(getMap().noteCards,id)}
  function front(id){const c=config(id),rec=records.get(id);if(!c)return;rank=Math.max(rank,...Object.values(getMap().noteCards||{}).map(v=>v.order||0));if(rank>=999999999){rank=0;for(const item of Object.values(getMap().noteCards||{}).sort((a,b)=>(a.order||0)-(b.order||0)))item.order=++rank;for(const [key,item]of records)layers(item,config(key)?.order||0)}c.order=++rank;if(rec)layers(rec,c.order)}
  function layers(rec,order){rec.svg.style.zIndex=String(order*3);rec.wrap.style.zIndex=String(order*3+1);rec.badge.style.zIndex=String(order*3+2)}

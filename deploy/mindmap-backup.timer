@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily mindmap backup at 03:30 Moscow
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Moscow
+Persistent=true
+[Install]
+WantedBy=timers.target

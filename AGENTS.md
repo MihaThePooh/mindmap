@@ -125,3 +125,11 @@
 - Reproduce zoom-in covering the viewport→multi-step zoom-out over the editor→actual Home tap→reload. Check hit-testing, uniform card/node scale, browser visualViewport.scale unchanged, pending text saved and every card.closed. Also test one-finger native text scroll followed by adding a second finger.
 
 - While Home resets camera zoom, closing cards must retain their last rendered scale/dimensions until the collapse finishes; otherwise a240px overview card flashes at1600px. Sample intermediate visible card bounds, not only final closed state. Keyboard/programmatic Home activation (detail0) must not be blocked by the synthetic touch-click guard.
+
+## Account storage/export28 (10.12 explicit request)
+
+- Supersede prototype-only local storage: use authenticated server snapshots and a persistent local outbox. Preserve all old maps/notes/geometry on first upload and installed27→28 upgrade. Never upload an old account's data to a newly authenticated account.
+- CAS revisions prevent silent lost updates. Retain both concurrently edited maps with a clearly named copy; do not resurrect unchanged deleted maps. Flush drafts before merging, and defer canvas replacement while editing or gesturing. Auth/network/local-write failures must never say saved on server.
+- API responses are no-store and excluded from SW caches. Only ID can supply account identity; validate map structure, Origin, size, account and revision server-side. Preview has its own synthetic process/database/browser keys; never feed production browser storage into its public API.
+- Keep exact JSON backup/import. Markdown ZIP has a safe unique UTF-8 file per map with hierarchy, all notes and extra links. Verify with a real ZIP reader.
+- Deploy server from this repo, and keep MihaThePooh/server recipe aware of new public modules and the service hook. Before production take and verify an extracted rollback; enable verified daily online SQLite backups.

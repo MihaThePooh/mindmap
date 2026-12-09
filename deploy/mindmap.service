@@ -1,0 +1,24 @@
+[Unit]
+Description=Private mindmap cloud storage
+After=network.target docker.service
+
+[Service]
+User=mindmap
+Group=mindmap
+WorkingDirectory=/opt/mindmap
+ExecStart=/usr/bin/python3 /opt/mindmap/server.py
+Restart=on-failure
+RestartSec=3
+StateDirectory=mindmap
+StateDirectoryMode=0700
+UMask=0077
+EnvironmentFile=-/etc/default/mindmap
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/mindmap
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
