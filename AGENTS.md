@@ -71,3 +71,10 @@
 - Remove cross-link and hierarchy transfer forms from the UI; retain legacy links in exported data. Hold-drag tears a branch away past its parent-distance threshold; dropping away makes it standalone. Hover another topic previews attachment; releasing reparents the entire branch. Reject own descendants and main-root reparenting; cancellation restores placement. Validate detached roots and anchors on import.
 - Arriving children animate from their moving parent's current frame, never its future centered location. Inspect intermediate parent-child distances. Context actions close back into their source circle with reverse animation, including outside dismissal.
 - Topic colors support one topic or the whole map including the root; preserve notebooks and ensure contrasting text. Put the version as the last drawer item, using Filword's muted 12px footer spacing.
+
+## Editor19 (09.12 video1951)
+
+- Main root always remains expanded: label it «Главная тема», never «Свернуть». Remove the radial dismiss action; outside tap keeps its reverse dismissal animation. Add is «Новая тема» in the menu and «Добавить тему» on the form.
+- Hold opens the menu at520ms. Intentional drag requires at least180ms after it appears and more than22px movement; small finger movement on release must leave the menu and placement intact. Test both jitter and deliberate movement.
+- Color UI order: heading, scope selector, square saturation/value field plus vertical rainbow hue slider, reset, Save. No native OS color popup or palette presets. Test touch movements with realistic frame intervals (instantaneous CDP start/move/end can suppress the following click in Chromium). Preserve native Save behavior.
+- Drawer exposes per-map Delete with confirmation. Cancel preserves all maps. Confirm preserves unrelated maps; deleting the last map creates one empty map, never reloads sample data. Persist a validated candidate before replacing in-memory data.

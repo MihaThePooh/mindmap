@@ -1,5 +1,5 @@
-import {manualPlacements,topicInk} from './model.js?v=18';
-import {treeLayout} from './tree-layout.js?v=18';
+import {manualPlacements,topicInk} from './model.js?v=19';
+import {treeLayout} from './tree-layout.js?v=19';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element}){
@@ -29,7 +29,7 @@ export function createScene({getMap,bindNode,element}){
   }if(row)rows.push(row);return rows};
   for(const id of ids){const n=map.nodes.find(n=>n.id===id);if(!n)continue;const button=element('button',undefined,'node'+(id===map.focus?' active':'')+(id===topic.parent?' parent':'')),caption=element('span',undefined,'node-caption'),title=element('span',undefined,'node-title'),rows=rowsFor(n.title);
    for(const row of rows)title.append(element('span',row,'title-row'));caption.append(title);
-   const count=map.nodes.filter(v=>v.parent===id).length,small=element('small',id===map.focus?(count?(layout.expanded.has(id)?'Свернуть':'Раскрыть'):n.note?'Есть конспект':''):count?count+' '+(count===1?'тема':count<5?'темы':'тем'):n.note?'Есть конспект':'');if(small.textContent)caption.append(small);
+   const count=map.nodes.filter(v=>v.parent===id).length,small=element('small',id===map.root?'Главная тема':id===map.focus?(count?(layout.expanded.has(id)?'Свернуть':'Раскрыть'):n.note?'Есть конспект':''):count?count+' '+(count===1?'тема':count<5?'темы':'тем'):n.note?'Есть конспект':'');if(small.textContent)caption.append(small);
    if(n.color){const ink=topicInk(n.color);Object.assign(button.style,{backgroundColor:n.color,color:ink,borderColor:ink+'88'});small.style.color=ink;small.style.opacity='.78'}
    button.classList.toggle('drop-target',dragPreview?.target===id);button.append(caption);button.dataset.id=id;button.dataset.rows=rows.length;button.title=n.title;button.setAttribute('aria-label',n.title);bindNode(button,id);nodeLayer.append(button);measure.font='500 10px Georgia';const textWidth=Math.max(1,...rows.map(row=>measure.measureText(row).width));buttons.set(id,{button,caption,title,small:small.textContent?small:null,rows:rows.length,textWidth});
   }

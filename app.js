@@ -1,13 +1,13 @@
-import {importHubMaps} from './migration.js?v=18';
+import {importHubMaps} from './migration.js?v=19';
 await importHubMaps();
-import './install.js?v=18';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch} from './model.js?v=18';
-import {createScene} from './scene.js?v=18';
-import {attachSwipe} from './swipe-sheet.js?v=18';
+import './install.js?v=19';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch} from './model.js?v=19';
+import {createScene} from './scene.js?v=19';
+import {attachSwipe} from './swipe-sheet.js?v=19';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 if(status.dataset.migration==='pending')status.textContent='Карты хаба не загружены · обнови страницу';
-export const VERSION=18;$('#version').textContent='Версия '+VERSION;
+export const VERSION=19;$('#version').textContent='Версия '+VERSION;
 let history=[],zoom=1,pan={x:0,y:0},contextId=null,job=null,contextSerial=0,contextFrame=0,contextClosing=false,contextSource=null;
 const current=()=>data.maps.find(m=>m.id===data.currentMap);
 const scene=createScene({getMap:current,bindNode,element});
@@ -49,18 +49,18 @@ function hideContext(){
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context,.node'))hideContext()});document.addEventListener('keydown',e=>{if(e.key==='Escape')hideContext()});
 for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action==='reset'){if(loadError)return;resetPlacement(current(),current().focus,id);validate(data);save();render(true)}else if(b.dataset.action==='note')showNote(id);else if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
-function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#clear-note').hidden=action!=='note';$('#form-error').textContent='';$('#submit').textContent=action==='add'?'Добавить':'Сохранить';
+function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#clear-note').hidden=action!=='note';$('#form-error').textContent='';$('#submit').textContent=action==='add'?'Добавить тему':'Сохранить';
  const titles={add:'Новая тема',rename:'Название темы',note:'Конспект темы',color:'Цвет темы',newmap:'Новая карта',mapname:'Название карты'};$('#dialog-title').textContent=titles[action];
  const label=element('label',action==='note'?n.title:action==='add'?'Связь с темой «'+n.title+'»':action==='color'?'Свой цвет':'Название');label.htmlFor='value';fields.append(label);let input;
  input=element(action==='note'?'textarea':'input');input.maxLength=action==='note'?20000:120;input.value=action==='note'?n.note:action==='rename'?n.title:action==='mapname'?m.title:'';if(action!=='note')input.required=true;input.placeholder=action==='add'?'Например, электроды':'';
- if(action==='color'){input.type='color';input.value=n.color||'#e8f0e8';input.addEventListener('input',()=>{job.defaultColor=false})}
  if(action==='note')input.placeholder='Что это такое, где применяется, важные мысли…';input.id='value';fields.append(input);
  if(action==='color'){
-  const palette=element('div',undefined,'color-palette');for(const [title,color]of [['Зелёный','#e8f0e8'],['Голубой','#dcecf7'],['Жёлтый','#fff0bf'],['Персиковый','#f8dfcd'],['Розовый','#f4dae6'],['Лиловый','#e6def5'],['Серый','#e2e7e5'],['Тёмный','#24483d']]){const b=element('button');b.type='button';b.style.backgroundColor=color;b.setAttribute('aria-label',title);b.onclick=()=>{input.value=color;job.defaultColor=false};palette.append(b)}fields.append(palette);
-  const scopeLabel=element('label','Применить к');scopeLabel.htmlFor='color-scope';const scope=element('select');scope.id='color-scope';for(const [value,title]of [['one','Этой теме'],['all','Всем темам карты']]){const option=element('option',title);option.value=value;scope.append(option)}
-  const reset=element('button','Вернуть стандартный цвет','color-reset');reset.type='button';reset.onclick=()=>{job.defaultColor=true;input.value='#e8f0e8'};fields.append(scopeLabel,scope,reset);
+  label.remove();input.type='hidden';input.value=n.color||'#e8f0e8';
+  const scopeLabel=element('label','Применить к');scopeLabel.htmlFor='color-scope';const scope=element('select');scope.id='color-scope';for(const [value,title]of [['one','Этой теме'],['all','Всем темам карты']]){const option=element('option',title);option.value=value;scope.append(option)}fields.append(scopeLabel,scope);
+  const picker=createColorPicker(input,()=>{job.defaultColor=false});fields.append(picker);
+  const reset=element('button','Вернуть стандартный цвет','color-reset');reset.type='button';reset.onclick=()=>{input.value='#e8f0e8';input.dispatchEvent(new Event('input'));job.defaultColor=true};fields.append(reset);
  }
- $('#dialog').showModal();if(action==='note'){input.addEventListener('input',sizeNote);sizeNote()}setTimeout(()=>input.focus(),30);
+ $('#dialog').showModal();if(action==='note'){input.addEventListener('input',sizeNote);sizeNote()}setTimeout(()=>action==='color'?$('#color-scope').focus():input.focus(),30);
 }
 $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current(),n=m.nodes.find(v=>v.id===id),value=$('#value').value.trim();if(!value&&action!=='note')throw Error('Введи название');
  if(action==='add'){m.nodes.push({id:uid(),title:value,parent:id,note:''});m.expanded=[...new Set([...(m.expanded||[]),...path(m,id).map(n=>n.id)])];m.focus=id}
@@ -70,7 +70,14 @@ $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current()
  if(action==='newmap'){const mapid=uid(),root=uid();data.maps.push({id:mapid,title:value,root,focus:root,nodes:[{id:root,title:value,parent:null,note:''}],links:[]});data.currentMap=mapid;history=[]}
  if(action==='mapname'){m.title=value;m.nodes.find(t=>t.id===m.root).title=value;}validate(data);if(!save())throw Error('Не удалось сохранить на устройстве. Текст остаётся в форме — скачай копию карт.');$('#dialog').close();render(true);if(action==='note')showNote(id);
  }catch(err){$('#form-error').textContent=err.message}};
-$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};zoom=1;scene.reset();save();$('#drawer').close();render()};const rename=element('button','Название','rename-map');rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};row.append(b,rename);list.append(row)}$('#drawer').showModal()};$('#close-menu').onclick=()=>$('#drawer').close();$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
+$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};zoom=1;scene.reset();save();$('#drawer').close();render()};const rename=element('button','Название','rename-map');rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};const remove=element('button','Удалить','delete-map');remove.setAttribute('aria-label','Удалить карту «'+m.title+'»');remove.onclick=()=>{
+ if(loadError)return;if(!confirm('Удалить карту «'+m.title+'» со всеми темами и конспектами?'))return;
+ const next=JSON.parse(JSON.stringify(data));next.maps=next.maps.filter(v=>v.id!==m.id);
+ if(!next.maps.length){const id=uid(),root=uid();next.maps.push({id,title:'Новая карта',root,focus:root,nodes:[{id:root,title:'Новая карта',parent:null,note:''}],links:[]})}
+ if(next.currentMap===m.id)next.currentMap=next.maps[0].id;
+ try{validate(next);localStorage.setItem(key,JSON.stringify(next))}catch{status.textContent='Не удалось удалить · сохранение недоступно';return}
+ data=next;history=[];pan={x:0,y:0};zoom=1;scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render();$('#menu').click();
+ };row.append(b,rename,remove);list.append(row)}$('#drawer').showModal()};$('#close-menu').onclick=()=>$('#drawer').close();$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
 $('#export').onclick=()=>{const blob=new Blob([loadError&&failedRaw?failedRaw:JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download='mindmaps-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;localStorage.setItem(key,JSON.stringify(next));data=next;loadError=false;history=[];scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
 $('#home').onclick=$('#collapse-all').onclick=()=>{if(loadError)return;const m=current();m.expanded=[m.root];m.focus=m.root;pan={x:0,y:0};zoom=1;history=[];scene.recenter();save();$('#drawer').close();render(true)};
@@ -103,13 +110,13 @@ canvas.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
  window.getSelection()?.removeAllRanges();const b=e.target.closest('.node');hideContext();
  const rect=b?.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,pan:{...pan},node:b?.dataset.id,mode:b?'tap':'pan',timer:null,offset:rect?{x:e.clientX-rect.x-rect.width/2,y:e.clientY-rect.y-rect.height/2}:null,before:JSON.stringify(current().placements||null),relation:b?scene.relation(b.dataset.id):null,detached:b?Boolean(current().detached&&Object.hasOwn(current().detached,b.dataset.id)):false,target:null};
- if(b)drag.timer=setTimeout(()=>{if(!drag)return;drag.mode='held';openContext(drag.node,document.querySelector('.node[data-id="'+CSS.escape(drag.node)+'"]'))},520);
+ if(b)drag.timer=setTimeout(()=>{if(!drag)return;drag.mode='held';drag.heldAt=performance.now();openContext(drag.node,document.querySelector('.node[data-id="'+CSS.escape(drag.node)+'"]'))},520);
  canvas.setPointerCapture(e.pointerId);e.preventDefault();
 });
 canvas.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.pointer)return;const distance=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);
  if(drag.mode==='tap'&&distance>10){clearTimeout(drag.timer);drag.mode='pan'}
- if(drag.mode==='held'&&distance>8){hideContext();drag.mode='node';canvas.dataset.dragNode=drag.node}
+ if(drag.mode==='held'&&distance>22&&performance.now()-drag.heldAt>=180){hideContext();drag.mode='node';canvas.dataset.dragNode=drag.node}
  if(drag.mode==='node'){
   if(loadError){status.textContent='Ошибка чтения · скачай копию';return}
   const x=e.clientX-drag.offset.x,y=e.clientY-drag.offset.y;
@@ -150,3 +157,16 @@ function sizeNote(){const input=$('#value');if(input?.tagName!=='TEXTAREA')retur
 $('#clear-note').onclick=()=>{const input=$('#value');if(input?.tagName==='TEXTAREA'){input.value='';sizeNote();input.focus()}};
 window.visualViewport?.addEventListener('resize',sizeNote);
 for(const dialog of document.querySelectorAll('dialog:not(#drawer)'))dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()});
+
+function createColorPicker(input,onChange){
+ const box=element('div',undefined,'color-picker'),plane=element('div',undefined,'color-plane'),marker=element('span',undefined,'color-marker'),hue=element('input',undefined,'color-hue');
+ plane.id='color-plane';plane.tabIndex=0;plane.setAttribute('role','slider');plane.setAttribute('aria-label','Насыщенность и яркость цвета');plane.setAttribute('aria-valuemin','0');plane.setAttribute('aria-valuemax','100');plane.append(marker);
+ hue.id='color-hue';hue.type='range';hue.min='0';hue.max='360';hue.step='1';hue.setAttribute('aria-label','Оттенок цвета');box.append(plane,hue);let h=0,s=0,v=1;
+ function read(){const rgb=[1,3,5].map(i=>parseInt(input.value.slice(i,i+2),16)/255),max=Math.max(...rgb),min=Math.min(...rgb),d=max-min;v=max;s=max?d/max:0;if(d){h=(max===rgb[0]?(rgb[1]-rgb[2])/d+(rgb[1]<rgb[2]?6:0):max===rgb[1]?(rgb[2]-rgb[0])/d+2:(rgb[0]-rgb[1])/d+4)*60}paint()}
+ function paint(){plane.style.setProperty('--hue',h);marker.style.left=(s*100)+'%';marker.style.top=((1-v)*100)+'%';marker.style.backgroundColor=input.value;hue.value=Math.round(h);hue.style.setProperty('--hue',h);plane.setAttribute('aria-valuenow',Math.round(s*100));plane.setAttribute('aria-valuetext','Насыщенность '+Math.round(s*100)+'%, яркость '+Math.round(v*100)+'%')}
+ function commit(){const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c,rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];input.value='#'+rgb.map(n=>Math.round((n+m)*255).toString(16).padStart(2,'0')).join('');onChange();paint()}
+ function point(e){const r=plane.getBoundingClientRect();s=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));v=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));commit()}
+ plane.onpointerdown=e=>{if(e.button!==0)return;plane.focus();plane.setPointerCapture(e.pointerId);point(e)};plane.onpointermove=e=>{if(plane.hasPointerCapture(e.pointerId))point(e)};plane.onpointerup=e=>{if(plane.hasPointerCapture(e.pointerId)){point(e);plane.releasePointerCapture(e.pointerId)}};
+ plane.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const step=e.shiftKey?.1:.01;s=Math.max(0,Math.min(1,s+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0)));v=Math.max(0,Math.min(1,v+(e.key==='ArrowUp'?step:e.key==='ArrowDown'?-step:0)));commit()};
+ hue.oninput=()=>{h=Number(hue.value);commit()};input.addEventListener('input',()=>{onChange();read()});read();return box;
+}
