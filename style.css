@@ -110,3 +110,10 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 #dialog :is(input:not([type=file]),textarea,select){outline:none;outline-offset:0;box-shadow:none;-webkit-appearance:none;appearance:none;border:1.5px solid #cbd9c7;border-radius:12px;background:#fff;background-clip:padding-box}
 #dialog :is(input:not([type=file]),textarea,select):focus{outline:none;outline-offset:0;box-shadow:none;border-color:#44826c}
 #dialog select{-webkit-appearance:auto;appearance:auto}
+
+.menu-version{padding:8px 12px 6px;font-size:12px;color:var(--muted)}
+#drag-status{position:absolute;right:14px;bottom:24px;max-width:calc(100% - 104px);padding:10px 12px;border:1px solid #cbd9c7;border-radius:12px;background:#fafcf8f5;color:#285d4f;font-size:12px;pointer-events:none;z-index:7}
+#drag-status[hidden]{display:none}
+.node.drop-target{box-shadow:0 0 0 5px #44826c40;border-color:#256f62}
+.color-palette{display:grid;grid-template-columns:repeat(4,44px);gap:10px;margin:6px 0 18px}.color-palette button{width:44px;height:44px;border:1px solid #b7c8bd;border-radius:50%}
+#dialog input[type=color]{height:58px;padding:7px}#dialog input[type=color]::-webkit-color-swatch-wrapper{padding:0}#dialog input[type=color]::-webkit-color-swatch{border:0;border-radius:7px}.color-reset{padding:10px 0;border:0;background:transparent;color:#4f7663}

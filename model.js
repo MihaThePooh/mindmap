@@ -8,9 +8,10 @@ export function validate(data){
   check(typeof m.id==='string'&&!mapIds.has(m.id),'Повторяющийся идентификатор карты');mapIds.add(m.id);
   check(typeof m.title==='string'&&m.title.trim()&&m.title.length<=120,'Некорректное название карты');
   check(Array.isArray(m.nodes)&&m.nodes.length>0&&(total+=m.nodes.length)<=10000,'Слишком много тем');
-  const ids=new Map();for(const n of m.nodes){check(typeof n.id==='string'&&!ids.has(n.id),'Повторяющийся идентификатор темы');ids.set(n.id,n);check(typeof n.title==='string'&&n.title.trim()&&n.title.length<=120&&typeof n.note==='string'&&n.note.length<=20000,'Некорректная тема')}
+  const ids=new Map();for(const n of m.nodes){check(typeof n.id==='string'&&!ids.has(n.id),'Повторяющийся идентификатор темы');ids.set(n.id,n);check(typeof n.title==='string'&&n.title.trim()&&n.title.length<=120&&typeof n.note==='string'&&n.note.length<=20000,'Некорректная тема');if(n.color!==undefined)check(typeof n.color==='string'&&/^#[0-9a-f]{6}$/i.test(n.color),'Некорректный цвет темы')}
   check(ids.has(m.root)&&ids.get(m.root).parent===null&&ids.has(m.focus),'Не найдена главная тема');
-  for(const n of m.nodes){const seen=new Set();let at=n;while(at.parent!==null){check(!seen.has(at.id),'Нельзя замыкать ветви в круг');seen.add(at.id);check(ids.has(at.parent),'Не найдена родительская тема');at=ids.get(at.parent)}check(at.id===m.root,'Тема не связана с картой')}
+  const roots=new Set([m.root]);if(m.detached!==undefined){check(m.detached&&typeof m.detached==='object'&&!Array.isArray(m.detached),'Некорректные свободные темы');for(const [id,p]of Object.entries(m.detached)){check(id!==m.root&&ids.has(id)&&ids.get(id).parent===null&&p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.angle)&&Math.abs(p.x)<=100000&&Math.abs(p.y)<=100000,'Некорректная свободная тема');roots.add(id)}}
+  for(const n of m.nodes){const seen=new Set();let at=n;while(at.parent!==null){check(!seen.has(at.id),'Нельзя замыкать ветви в круг');seen.add(at.id);check(ids.has(at.parent),'Не найдена родительская тема');at=ids.get(at.parent)}check(roots.has(at.id),'Тема не связана с картой')}
   if(m.expanded!==undefined)check(Array.isArray(m.expanded)&&m.expanded.length<=m.nodes.length&&new Set(m.expanded).size===m.expanded.length&&m.expanded.every(id=>ids.has(id)),'Некорректные раскрытые ветви');
   if(m.placements!==undefined){check(m.placements&&typeof m.placements==='object'&&!Array.isArray(m.placements),'Некорректные положения тем');for(const [id,p]of Object.entries(m.placements))check(ids.has(id)&&p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=100000&&Math.abs(p.y)<=100000,'Некорректное положение темы')}
   for(const field of ['positions','treePositions']){
@@ -70,4 +71,20 @@ export function toggleBranch(m,id){
   for(const key of below)opened.delete(key);
  }else for(const n of path(m,id))opened.add(n.id);
  opened.add(m.root);m.expanded=[...opened];
+}
+
+export function detachBranch(m,id,point){
+ check(id!==m.root,'Главную тему отсоединить нельзя');const n=m.nodes.find(n=>n.id===id);check(n,'Тема не найдена');
+ check(point&&Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.angle)&&Math.abs(point.x)<=100000&&Math.abs(point.y)<=100000,'Некорректное положение темы');
+ n.parent=null;if(!m.detached)m.detached=Object.create(null);Object.defineProperty(m.detached,id,{value:{...point},writable:true,enumerable:true,configurable:true});
+ m.placements=manualPlacements(m);delete m.placements[id];
+}
+export function attachBranch(m,id,parent){
+ move(m,id,parent);if(m.detached&&Object.hasOwn(m.detached,id)){delete m.detached[id];if(!Object.keys(m.detached).length)delete m.detached}
+ m.placements=manualPlacements(m);delete m.placements[id];
+ m.expanded=[...new Set([...(m.expanded||[]),...path(m,parent).map(n=>n.id)])];
+}
+export function topicInk(color){
+ const value=String(color).replace('#',''),rgb=[0,2,4].map(i=>parseInt(value.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4),l=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+ return (l+.05)/.05>=1.05/(l+.05)?'#17211d':'#ffffff';
 }

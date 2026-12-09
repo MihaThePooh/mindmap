@@ -65,3 +65,9 @@
 - Label the context dismissal «Скрыть меню», hierarchy move «Перенести ветвь». Do not confuse hierarchy reparenting with free placement.
 - Form control focus uses a single continuous rounded border, no external outline or nested shadow clipped by #fields. Test focused input, textarea and select with keyboard viewport.
 - Free positions are global validated placements, not chosen per focused view. Retain legacy positions/treePositions verbatim; resolve old treePositions deterministically. Compare relative node-to-parent world vectors through selection/reload, not absolute screen coordinates after camera recentering.
+
+## Branch drag/colors18 (09.12 video1923)
+
+- Remove cross-link and hierarchy transfer forms from the UI; retain legacy links in exported data. Hold-drag tears a branch away past its parent-distance threshold; dropping away makes it standalone. Hover another topic previews attachment; releasing reparents the entire branch. Reject own descendants and main-root reparenting; cancellation restores placement. Validate detached roots and anchors on import.
+- Arriving children animate from their moving parent's current frame, never its future centered location. Inspect intermediate parent-child distances. Context actions close back into their source circle with reverse animation, including outside dismissal.
+- Topic colors support one topic or the whole map including the root; preserve notebooks and ensure contrasting text. Put the version as the last drawer item, using Filword's muted 12px footer spacing.

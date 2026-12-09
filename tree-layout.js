@@ -1,4 +1,4 @@
-import {manualPlacements} from './model.js?v=17';
+import {manualPlacements} from './model.js?v=18';
 // Independent outward trees occupy separate sectors around the root. Expanding
 // another sector does not move previously opened branches in world coordinates.
 export function treeLayout(map,width,availableHeight=900){
@@ -21,11 +21,17 @@ export function treeLayout(map,width,availableHeight=900){
   }}
   place(id,0,1);
  }
+ for(const [id,free] of Object.entries(map.detached||{})){
+  const origin={x:free.x*step,y:free.y*level},angle=free.angle,axis={x:Math.cos(angle),y:Math.sin(angle)},normal={x:-Math.sin(angle),y:Math.cos(angle)},leaves=measure(id),advance=Math.max(level,(leaves-1)*step/1.6+size);
+  poses.set(id,origin);
+  function placeFree(parent,left,depth){let cursor=left;if(expanded.has(parent))for(const child of children.get(parent)){const count=weights.get(child),side=(cursor+count/2-leaves/2)*step,distance=depth*advance;poses.set(child,{x:origin.x+axis.x*distance+normal.x*side,y:origin.y+axis.y*distance+normal.y*side});edges.push([parent,child]);placeFree(child,cursor,depth+1);cursor+=count}}
+  placeFree(id,0,1);
+ }
  function adjust(id,dx,dy){const p=poses.get(id),alreadyCanonical=byId.get(id).parent===map.root,saved=alreadyCanonical?null:own(offsets,id);dx+=(saved?.x||0)*step;dy+=(saved?.y||0)*level;p.x+=dx;p.y+=dy;
   if(expanded.has(id))for(const child of children.get(id))adjust(child,dx,dy);
  }
- adjust(map.root,0,0);
+ adjust(map.root,0,0);for(const id of Object.keys(map.detached||{}))adjust(id,0,0);
  const neighborhood=[map.focus,...(expanded.has(map.focus)?children.get(map.focus):[])].map(id=>poses.get(id)),anchor=map.focus===map.root?{...poses.get(map.root)}:{x:(Math.min(...neighborhood.map(p=>p.x))+Math.max(...neighborhood.map(p=>p.x)))/2,y:(Math.min(...neighborhood.map(p=>p.y))+Math.max(...neighborhood.map(p=>p.y)))/2};
- const cross=map.links.filter(([a,b])=>poses.has(a)&&poses.has(b));
+ const cross=[];
  return{poses,anchor,edges,cross,size,step,level,expanded};
 }
