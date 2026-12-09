@@ -1,13 +1,13 @@
-import {importHubMaps} from './migration.js?v=19';
+import {importHubMaps} from './migration.js?v=20';
 await importHubMaps();
-import './install.js?v=19';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch} from './model.js?v=19';
-import {createScene} from './scene.js?v=19';
-import {attachSwipe} from './swipe-sheet.js?v=19';
+import './install.js?v=20';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch} from './model.js?v=20';
+import {createScene} from './scene.js?v=20';
+import {attachSwipe} from './swipe-sheet.js?v=20';
 const $=s=>document.querySelector(s),key='mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null;
 try{const raw=localStorage.getItem(key);failedRaw=raw;data=raw?validate(JSON.parse(raw)):fresh();status.textContent=raw?'Сохранено на устройстве':'Пример · на устройстве'}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию'}
 if(status.dataset.migration==='pending')status.textContent='Карты хаба не загружены · обнови страницу';
-export const VERSION=19;$('#version').textContent='Версия '+VERSION;
+export const VERSION=20;$('#version').textContent='Версия '+VERSION;
 let history=[],zoom=1,pan={x:0,y:0},contextId=null,job=null,contextSerial=0,contextFrame=0,contextClosing=false,contextSource=null;
 const current=()=>data.maps.find(m=>m.id===data.currentMap);
 const scene=createScene({getMap:current,bindNode,element});
@@ -57,6 +57,7 @@ function edit(action,id){if(loadError){alert('Не удалось прочита
  if(action==='color'){
   label.remove();input.type='hidden';input.value=n.color||'#e8f0e8';
   const scopeLabel=element('label','Применить к');scopeLabel.htmlFor='color-scope';const scope=element('select');scope.id='color-scope';for(const [value,title]of [['one','Этой теме'],['all','Всем темам карты']]){const option=element('option',title);option.value=value;scope.append(option)}fields.append(scopeLabel,scope);
+  const selectedLabel=element('label','Выбранный цвет');selectedLabel.htmlFor='selected-color';const selected=element('output',undefined,'selected-color');selected.id='selected-color';fields.append(selectedLabel,selected);
   const picker=createColorPicker(input,()=>{job.defaultColor=false});fields.append(picker);
   const reset=element('button','Вернуть стандартный цвет','color-reset');reset.type='button';reset.onclick=()=>{input.value='#e8f0e8';input.dispatchEvent(new Event('input'));job.defaultColor=true};fields.append(reset);
  }
@@ -70,17 +71,17 @@ $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current()
  if(action==='newmap'){const mapid=uid(),root=uid();data.maps.push({id:mapid,title:value,root,focus:root,nodes:[{id:root,title:value,parent:null,note:''}],links:[]});data.currentMap=mapid;history=[]}
  if(action==='mapname'){m.title=value;m.nodes.find(t=>t.id===m.root).title=value;}validate(data);if(!save())throw Error('Не удалось сохранить на устройстве. Текст остаётся в форме — скачай копию карт.');$('#dialog').close();render(true);if(action==='note')showNote(id);
  }catch(err){$('#form-error').textContent=err.message}};
-$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};zoom=1;scene.reset();save();$('#drawer').close();render()};const rename=element('button','Название','rename-map');rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};const remove=element('button','Удалить','delete-map');remove.setAttribute('aria-label','Удалить карту «'+m.title+'»');remove.onclick=()=>{
+$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};zoom=1;scene.reset();save();$('#drawer').close();render()};const rename=element('button',undefined,'rename-map map-icon');rename.innerHTML=mapIcon('pen');rename.setAttribute('aria-label','Переименовать карту «'+m.title+'»');rename.title='Переименовать';rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};const remove=element('button',undefined,'delete-map map-icon');remove.innerHTML=mapIcon('trash');remove.title='Удалить';remove.setAttribute('aria-label','Удалить карту «'+m.title+'»');remove.onclick=()=>{
  if(loadError)return;if(!confirm('Удалить карту «'+m.title+'» со всеми темами и конспектами?'))return;
  const next=JSON.parse(JSON.stringify(data));next.maps=next.maps.filter(v=>v.id!==m.id);
  if(!next.maps.length){const id=uid(),root=uid();next.maps.push({id,title:'Новая карта',root,focus:root,nodes:[{id:root,title:'Новая карта',parent:null,note:''}],links:[]})}
  if(next.currentMap===m.id)next.currentMap=next.maps[0].id;
  try{validate(next);localStorage.setItem(key,JSON.stringify(next))}catch{status.textContent='Не удалось удалить · сохранение недоступно';return}
  data=next;history=[];pan={x:0,y:0};zoom=1;scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render();$('#menu').click();
- };row.append(b,rename,remove);list.append(row)}$('#drawer').showModal()};$('#close-menu').onclick=()=>$('#drawer').close();$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
+ };row.append(b,rename,remove);list.append(row)}$('#drawer').showModal()};$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
 $('#export').onclick=()=>{const blob=new Blob([loadError&&failedRaw?failedRaw:JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download='mindmaps-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;localStorage.setItem(key,JSON.stringify(next));data=next;loadError=false;history=[];scene.reset();status.textContent='Сохранено на устройстве';$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
-$('#home').onclick=$('#collapse-all').onclick=()=>{if(loadError)return;const m=current();m.expanded=[m.root];m.focus=m.root;pan={x:0,y:0};zoom=1;history=[];scene.recenter();save();$('#drawer').close();render(true)};
+$('#home').onclick=()=>{if(loadError)return;const m=current();m.expanded=[m.root];m.focus=m.root;pan={x:0,y:0};zoom=1;history=[];scene.recenter();save();$('#drawer').close();render(true)};
 function restorePlacement(raw){scene.clearPreview();$('#drag-status').hidden=true;const old=JSON.parse(raw);if(old===null)delete current().placements;else current().placements=old}
 const canvas=$('#canvas');let drag=null,suppressGestureClick=false;
 const pointers=new Map();let pinch=null,pinching=false;
@@ -163,10 +164,16 @@ function createColorPicker(input,onChange){
  plane.id='color-plane';plane.tabIndex=0;plane.setAttribute('role','slider');plane.setAttribute('aria-label','Насыщенность и яркость цвета');plane.setAttribute('aria-valuemin','0');plane.setAttribute('aria-valuemax','100');plane.append(marker);
  hue.id='color-hue';hue.type='range';hue.min='0';hue.max='360';hue.step='1';hue.setAttribute('aria-label','Оттенок цвета');box.append(plane,hue);let h=0,s=0,v=1;
  function read(){const rgb=[1,3,5].map(i=>parseInt(input.value.slice(i,i+2),16)/255),max=Math.max(...rgb),min=Math.min(...rgb),d=max-min;v=max;s=max?d/max:0;if(d){h=(max===rgb[0]?(rgb[1]-rgb[2])/d+(rgb[1]<rgb[2]?6:0):max===rgb[1]?(rgb[2]-rgb[0])/d+2:(rgb[0]-rgb[1])/d+4)*60}paint()}
- function paint(){plane.style.setProperty('--hue',h);marker.style.left=(s*100)+'%';marker.style.top=((1-v)*100)+'%';marker.style.backgroundColor=input.value;hue.value=Math.round(h);hue.style.setProperty('--hue',h);plane.setAttribute('aria-valuenow',Math.round(s*100));plane.setAttribute('aria-valuetext','Насыщенность '+Math.round(s*100)+'%, яркость '+Math.round(v*100)+'%')}
+ function paint(){const selected=$('#selected-color');selected.style.backgroundColor=input.value;selected.setAttribute('aria-label','Выбранный цвет '+input.value);selected.dataset.color=input.value;plane.style.setProperty('--hue',h);marker.style.left=(s*100)+'%';marker.style.top=((1-v)*100)+'%';marker.style.backgroundColor=input.value;hue.value=Math.round(h);hue.style.setProperty('--hue',h);plane.setAttribute('aria-valuenow',Math.round(s*100));plane.setAttribute('aria-valuetext','Насыщенность '+Math.round(s*100)+'%, яркость '+Math.round(v*100)+'%')}
  function commit(){const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c,rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];input.value='#'+rgb.map(n=>Math.round((n+m)*255).toString(16).padStart(2,'0')).join('');onChange();paint()}
  function point(e){const r=plane.getBoundingClientRect();s=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));v=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));commit()}
  plane.onpointerdown=e=>{if(e.button!==0)return;plane.focus();plane.setPointerCapture(e.pointerId);point(e)};plane.onpointermove=e=>{if(plane.hasPointerCapture(e.pointerId))point(e)};plane.onpointerup=e=>{if(plane.hasPointerCapture(e.pointerId)){point(e);plane.releasePointerCapture(e.pointerId)}};
  plane.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const step=e.shiftKey?.1:.01;s=Math.max(0,Math.min(1,s+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0)));v=Math.max(0,Math.min(1,v+(e.key==='ArrowUp'?step:e.key==='ArrowDown'?-step:0)));commit()};
  hue.oninput=()=>{h=Number(hue.value);commit()};input.addEventListener('input',()=>{onChange();read()});read();return box;
+}
+
+// Match the existing pencil and bin silhouettes used in Tasks.
+function mapIcon(kind){
+ const paths=kind==='pen'?'<path d="M14.5 4.5l5 5"/><path d="M17 2l5 5-12.5 12.5L3 22l2.5-6.5z"/>':'<path d="M9.4 5.7v-.5a2.6 2.6 0 0 1 5.2 0v.5"/><path d="M3.6 8.4l.5-1.6a1.6 1.6 0 0 1 1.5-1.1h12.8a1.6 1.6 0 0 1 1.5 1.1l.5 1.6z"/><path d="M5.9 9.2l.85 9.5a2 2 0 0 0 2 1.8h6.5a2 2 0 0 0 2-1.8l.85-9.5"/><path d="M9.6 11.8v5.9M12 11.8v5.9M14.4 11.8v5.9"/>';
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(kind==='pen'?'2':'1.8')+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
 }

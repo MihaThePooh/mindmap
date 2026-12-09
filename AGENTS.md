@@ -78,3 +78,9 @@
 - Hold opens the menu at520ms. Intentional drag requires at least180ms after it appears and more than22px movement; small finger movement on release must leave the menu and placement intact. Test both jitter and deliberate movement.
 - Color UI order: heading, scope selector, square saturation/value field plus vertical rainbow hue slider, reset, Save. No native OS color popup or palette presets. Test touch movements with realistic frame intervals (instantaneous CDP start/move/end can suppress the following click in Chromium). Preserve native Save behavior.
 - Drawer exposes per-map Delete with confirmation. Cancel preserves all maps. Confirm preserves unrelated maps; deleting the last map creates one empty map, never reloads sample data. Persist a validated candidate before replacing in-memory data.
+
+## Drawer/color preview20 (09.12 video2009)
+
+- Drawer: remove close cross, duplicate Collapse All, installed/install row and browser-storage footer. Home remains the collapse action. Keep export/import and the version footer. Retain the actual Hub ?install=1 install flow; install.js must tolerate no menu item.
+- «Твои карты:» toggles an indented map list plus Create, initially open. Rename/Delete use the same SVG pencil/bin as Tasks, with accessible names and mobile hit areas. Keep confirmation and transactional deletion behavior.
+- Between scope and HSV picker show «Выбранный цвет» and a rounded preview field matching scope width. Its fill tracks hue, SV touch/keyboard and reset immediately, before Save; choosing a draft color must not mutate saved map data.

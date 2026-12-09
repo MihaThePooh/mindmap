@@ -1,5 +1,5 @@
-import {manualPlacements,topicInk} from './model.js?v=19';
-import {treeLayout} from './tree-layout.js?v=19';
+import {manualPlacements,topicInk} from './model.js?v=20';
+import {treeLayout} from './tree-layout.js?v=20';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element}){
