@@ -1,4 +1,4 @@
-import {branchAngle} from './model.js?v=13';
+import {branchAngle} from './model.js?v=14';
 // A topic is a depth layer: entering enlarges its parent into the foreground;
 // returning shrinks that foreground and gathers the old neighborhood from outside.
 export function createScene({getMap,bindNode,element}){
@@ -9,7 +9,7 @@ export function createScene({getMap,bindNode,element}){
  function reset(){cancelAnimationFrame(raf);generation++;labelPoses.clear();layouts.clear();headings.clear();points.clear();fieldPositions.clear();fieldOffset={x:0,y:0};view=null;mapId=null;busy=false;canvas.setAttribute('aria-busy','false')}
  const children=(m,id)=>m.nodes.filter(n=>n.parent===id);
  function ancestor(m,a,b){let node=m.nodes.find(n=>n.id===b);while(node){if(node.id===a)return true;node=m.nodes.find(n=>n.id===node.parent)}return false}
- function render({animate,pan}){
+ function render({animate,pan,zoom=1}){
   const m=getMap(),n=m.nodes.find(v=>v.id===m.focus);if(mapId!==m.id){reset();mapId=m.id}
   cancelAnimationFrame(raf);const token=++generation,previous=view,back=previous&&ancestor(m,n.id,previous);
   const kids=children(m,n.id),parent=m.nodes.find(v=>v.id===n.parent),cross=m.links.filter(l=>l.includes(n.id)).map(l=>m.nodes.find(v=>v.id===l.find(id=>id!==n.id))).filter(v=>v.id!==n.parent&&!kids.some(k=>k.id===v.id));
@@ -48,11 +48,41 @@ export function createScene({getMap,bindNode,element}){
    foreground.y=foreground.y<baseCy?-bounds.height*.02:bounds.height*1.02;
   }
   foreground.x+=pan.x;foreground.y+=pan.y;
+  const parentDiameter=foreground.d;
   const targets=new Map([[n.id,{x:cx,y:cy,d:activeSize,opacity:1}]]);
   if(parent)targets.set(parent.id,foreground);
   for(const v of neighbors){const a=angles.get(v.id);targets.set(v.id,{x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a),d:normalSize,opacity:1})}
   for(const [id,p] of targets){const items=m.positions&&Object.hasOwn(m.positions,n.id)?m.positions[n.id]:null,saved=items&&Object.hasOwn(items,id)?items[id]:null;if(saved&&id!==parent?.id){p.x=cx+saved.x*rx;p.y=cy+saved.y*ry}}
-  geometry={bounds,cx,cy,rx,ry,pan:{...pan},parent:parent?.id};
+  // Retain every ancestor and sibling branch in the same scene. Only the
+  // camera changes; visiting a layer never removes the rest of the map.
+  let cursor=n;
+  while(cursor.parent!==null){
+   const up=m.nodes.find(v=>v.id===cursor.parent),child=targets.get(cursor.id);
+   if(!targets.has(up.id)){
+    const angle=branchAngle(m,up.id,cursor.id,layoutFor(up.id).get(cursor.id)??-Math.PI/2);
+    targets.set(up.id,{x:child.x-Math.cos(angle)*rx*1.7,y:child.y-Math.sin(angle)*ry*1.7,d:normalSize,opacity:1});
+   }
+   cursor=up;
+  }
+  const parentDistance=parent?Math.hypot(foreground.x-baseCx,foreground.y-baseCy):0,parentInitial=parent?Math.hypot(foreground.x-pan.x-baseCx,foreground.y-pan.y-baseCy)||1:1,depth=Math.min(1,parentDistance/parentInitial),prominence=depth*depth*(3-2*depth);
+  const placementsFor=id=>m.positions&&Object.hasOwn(m.positions,id)?m.positions[id]:null;
+  function expand(id){
+   const origin=targets.get(id),slots=layoutFor(id),placements=placementsFor(id),self=placements&&Object.hasOwn(placements,id)?placements[id]:null,spread=id===parent?.id?1+.65*prominence:1.65;
+   for(const topic of children(m,id)){
+    if(!targets.has(topic.id)){
+     const saved=placements&&Object.hasOwn(placements,topic.id)?placements[topic.id]:null,angle=slots.get(topic.id),dx=saved?saved.x-(self?.x||0):Math.cos(angle),dy=saved?saved.y-(self?.y||0):Math.sin(angle);
+     targets.set(topic.id,{x:origin.x+dx*rx*spread,y:origin.y+dy*ry*spread,d:normalSize,opacity:1});
+    }
+    expand(topic.id);
+   }
+  }
+  expand(m.root);
+  // Approaching the foreground parent by panning restores a readable topic,
+  // while all of its connections stay attached through the depth change.
+  if(parent)targets.get(parent.id).d=activeSize+(parentDiameter-activeSize)*prominence;
+  for(const [id,p] of targets){const placements=placementsFor(n.id),saved=placements&&Object.hasOwn(placements,id)?placements[id]:null;if(saved&&id!==parent?.id){p.x=cx+saved.x*rx;p.y=cy+saved.y*ry}}
+  for(const [id,p] of targets){p.x=baseCx+(p.x-baseCx-pan.x)*zoom+pan.x;p.y=baseCy+(p.y-baseCy-pan.y)*zoom+pan.y;p.d*=zoom}
+  geometry={bounds,cx:baseCx+pan.x,cy:baseCy+pan.y,rx:rx*zoom,ry:ry*zoom,pan:{...pan},parent:parent?.id,zoom};
   const old=new Map(points),navigating=Boolean(animate&&previous&&!reduced()&&(previous!==n.id||[...targets].some(([id,p])=>{const a=old.get(id);return !a||Math.hypot(a.x-p.x,a.y-p.y)>.5})));
   const oldLabels=new Map(labelPoses);
   const travelMs=468,revealMs=312,selectedStart=old.get(n.id)||(back?foreground:{x:cx,y:cy-ry,d:normalSize,opacity:1});
@@ -73,7 +103,8 @@ export function createScene({getMap,bindNode,element}){
   }
   const edges=[],pairs=new Set();
   function edge(a,b,isCross=false){const key=[a,b].sort().join('|');if(pairs.has(key)||!nodes.has(a)||!nodes.has(b))return;pairs.add(key);const line=document.createElementNS('http://www.w3.org/2000/svg','path');if(isCross)line.classList.add('cross');line.dataset.from=a;line.dataset.to=b;edgeLayer.append(line);edges.push({a,b,line})}
-  for(const id of targets.keys())if(id!==n.id)edge(n.id,id,cross.some(v=>v.id===id));
+  for(const topic of m.nodes)if(topic.parent!==null)edge(topic.parent,topic.id);
+  for(const [a,b] of m.links)edge(a,b,true);
   if(navigating)for(const id of old.keys()){const topic=m.nodes.find(v=>v.id===id);if(topic?.parent)edge(topic.parent,id)}
   const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,d:a.d+(b.d-a.d)*t,opacity:a.opacity+(b.opacity-a.opacity)*t});
   function outside(id,target){let dx=target.x-cx,dy=target.y-cy;const factor=Math.max((bounds.width/2+normalSize)/Math.max(1,Math.abs(dx)),(bounds.height+normalSize)/Math.max(1,Math.abs(dy)));const scale=Math.min(8,Math.max(2,factor));return{x:cx+dx*scale,y:cy+dy*scale,d:normalSize,opacity:0}}
@@ -87,7 +118,7 @@ export function createScene({getMap,bindNode,element}){
   }
   function labelAt(id,p){
    const v=metrics.get(id),near=id===parent?.id;
-   let scale=near?(v.long ? .9 : 2):Math.min(id===n.id?1.2:1,Math.max(.7,(p.d-22)/Math.max(1,v.width)));
+   let scale=near?(v.long ? .9 : Math.min(2,1.2+.8*Math.max(0,p.d/zoom-activeSize)/Math.max(1,parentDiameter-activeSize))):Math.min(id===n.id?1.2:1,Math.max(.7,(p.d/zoom-22)/Math.max(1,v.width)));
    if(near){const x=p.x-pan.x,visibleWidth=Math.max(0,Math.min(bounds.width,x+p.d/2)-Math.max(0,x-p.d/2));scale=Math.min(scale,Math.max(.7,(visibleWidth-24)/Math.max(1,v.width+2)))}
    const subScale=near?1:.7,titleHeight=v.rows*12*scale,subHeight=v.small?12*subScale:0,gap=v.small?5:0;
    const width=Math.max(v.width*scale,v.small.length*6*subScale)+16,height=titleHeight+subHeight+gap;
@@ -98,7 +129,7 @@ export function createScene({getMap,bindNode,element}){
     x=Math.max(width/2+12,Math.min(bounds.width-width/2-12,x));
     y=Math.max(height/2+12,Math.min(bounds.height-height/2-12,y));
     const atCorner=(p.x-pan.x<bounds.width*.24||p.x-pan.x>bounds.width*.76)&&(p.y-pan.y<bounds.height*.24||p.y-pan.y>bounds.height*.76);
-    if(atCorner){x=p.x-pan.x<baseCx?width/2+12:bounds.width-width/2-12;y=p.y-pan.y<baseCy?height/2+18:bounds.height-height/2-30;}
+    if(atCorner&&p.d/zoom>activeSize*1.5){x=p.x-pan.x<baseCx?width/2+12:bounds.width-width/2-12;y=p.y-pan.y<baseCy?height/2+18:bounds.height-height/2-30;}
     if(Math.abs(x-baseCx)<width/2+activeSize/2+8&&Math.abs(y-baseCy)<height/2+activeSize/2+8){
      if(Math.abs(x-baseCx)>20)x=x<baseCx?12+width/2:bounds.width-12-width/2;
      else y=baseCy+(y<baseCy?-1:1)*(activeSize/2+height/2+12);
@@ -107,7 +138,8 @@ export function createScene({getMap,bindNode,element}){
      if(x+width/2>left-8&&x-width/2<left+tools.width+8&&y+height/2>top-8&&y-height/2<top+tools.height+8)y=top<baseCy?top+tools.height+height/2+12:top-height/2-12;
     }
    }
-   return{x:x+pan.x,y:y+pan.y,scale,subScale};
+   if(near)return{x:p.x+(x+pan.x-p.x)*prominence,y:p.y+(y+pan.y-p.y)*prominence,scale:(1.2+(scale-1.2)*prominence)*zoom,subScale:(.7+(subScale-.7)*prominence)*zoom};
+   return{x:x+pan.x,y:y+pan.y,scale:scale*zoom,subScale:subScale*zoom};
   }
   const endLabels=new Map([...targets].map(([id,p])=>[id,labelAt(id,p)]));
   function draw(shown,t=1){
@@ -170,7 +202,7 @@ export function createScene({getMap,bindNode,element}){
   const m=getMap();if(!points.has(id))return false;
   if(!m.positions)m.positions=Object.create(null);if(!Object.hasOwn(m.positions,view))Object.defineProperty(m.positions,view,{value:Object.create(null),writable:true,enumerable:true,configurable:true});
   Object.defineProperty(m.positions[view],id,{value:{x:(screenX-geometry.bounds.left-geometry.cx)/geometry.rx,y:(screenY-geometry.bounds.top-geometry.cy)/geometry.ry},writable:true,enumerable:true,configurable:true});
-  render({animate:false,pan:geometry.pan});return true;
+  render({animate:false,pan:geometry.pan,zoom:geometry.zoom});return true;
  }
  return{render,reset,place,get busy(){return busy}};
 }

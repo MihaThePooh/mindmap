@@ -8,16 +8,16 @@
 - Publish preview separately unless the user explicitly authorizes push and publication. Current initial import, hub integration and release were explicitly requested on 08.12.2026.
 
 - Current reference is the two Photoshop video sketches sent on 08.12. Depth navigation supersedes flat camera panning: selected child grows into the center; its parent grows even larger into a clipped foreground circle opposite to the clicked child: top child → parent below; right child → parent left; left child → parent right. Derive headings from ancestry on reload too. Keep each topic’s child arrangement stable on return.
-- Navigation has two phases: depth travel, then simultaneous reveal of new neighbors. Forward children emerge from the centered topic; on return siblings gather from outside the viewport. Test positions before, during, and after, plus reverse navigation and saved browser data.
+- Navigation has two phases: depth travel, then simultaneous reveal of new neighbors. All already-visible branches remain present through travel; moving to a parent neighborhood must not require Back to reveal its other children. Test positions before, during, and after, plus reverse navigation and saved browser data.
 - Topics are circles; no standalone plus node. Add via the topic context menu.
 
-- Connections are straight SVG segments in every animation frame. On return, outgoing descendants collapse into their own moving topic; returning siblings still gather from outside. Verify their relative distance decreases, rather than only checking the final screen.
+- Connections are straight SVG segments in every animation frame. All tree and cross connections stay attached to their retained endpoints through forward/back travel and pan. Verify intermediate frames, not only the final screen.
 
 - Return captions must fit inside the visible canvas, including diagonal/corner parents and 120-character titles. No line clamp on foreground titles. Keep captions clear of the active circle and bottom controls; test actual text rectangles, not just DOM presence.
 - Header/menu follow the existing applications: compact bordered burger, title, actionable save status, top sheet with handle-only dismiss and native body scrolling. Local save status must not imply account synchronization.
 - No breadcrumb row or on-canvas instructional hint (removed by user request).
 
-- Pinch zoom opens a complete-map overview (explicit user request, 08.12). Keep all ancestors and branches present. No application zoom buttons. Drag/wheel pan the virtual field; repeated grid and all topic circles share the same displacement, including the foreground parent. Grid is unbounded and must move during focus travel too.
+- User clarified on09.12: a separate tiny overview is wrong. Keep the entire connected hierarchy in the same scene through ordinary depth navigation and one-finger pan. Pinch scales this scene modestly; never swap renderers or remove ancestor neighborhoods. No application zoom buttons. Drag/wheel pan the virtual field; repeated grid and all topic circles share the same displacement, including the foreground parent. Grid is unbounded and must move during focus travel too.
 - Clip every visible straight connection to the radii of both endpoint circles in every animation frame; never draw center-to-center through semi-transparent nodes.
 - Corner foreground circles expose approximately half the viewport width; title is printed directly on the circle, closer to the corner, without a separate plaque. If the circle is panned completely offscreen, its caption must leave too.
 
@@ -26,7 +26,7 @@
 
 - Current travel/reveal durations are 468/312 ms (35% shorter). Canvas tools contain only Home; navigation up remains available on the parent circle.
 
-- Caption geometry must use the same renderer in travel, reveal, idle and pan; no clone-to-original hand-off. Panning must translate every caption by exactly the field delta and preserve node/text colors. Test the final animated frame against idle, not just visibility.
+- Caption geometry must use the same renderer in travel, reveal, idle and pan; no clone-to-original hand-off. Panning must move captions with their own circles and preserve node/text colors; the foreground parent and its neighborhood may change depth continuously as they approach the viewport center. Test the final animated frame against idle, not just visibility.
 - Keep Home inside the visual viewport with safe-area spacing; test changing visual viewport height separately from layout viewport height.
 - PWA scope/id and cache namespace must be separate from the hub. Never delete caches outside mindmap-v*. Verify an already-installed hub worker upgrade while this app is cached and controlled by its own worker. Native install prompting requires a tap; opening inside the hub PWA is not proof this app is installed.
 
@@ -41,3 +41,5 @@
 - Derive entry headings from saved relative placements (including a moved parent), falling back to automatic slots only when no override exists. Rotate cached automatic child angles when a heading changes; preserve manual placements. Test drag → enter → return → reload in all four quadrants, including revisiting an already cached child view.
 
 - A manifest under an installed Hub scope cannot prove separate installation. The app lives on the bare-domain origin, outside the installed Hub origin. Test the authenticated cross-origin local-data handoff and preserve conflicting preview maps; leave the Hub source untouched. Never claim headless browser checks prove native Android installation.
+
+- On pan towards the foreground parent, shrink it continuously to a normal readable circle; its other branches/edges remain present and directly clickable without a Back action. Reproduce root→Technology→pan to Welding→tap Process, and deep navigation back to root siblings. DOM presence alone is insufficient: inspect panned screenshots and edge geometry.
