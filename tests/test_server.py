@@ -54,7 +54,7 @@ class Tests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             results=list(pool.map(lambda n:self.api.store.put(A,1,document(str(n)))[0],[1,2]))
         self.assertEqual(sorted(results),[200,409])
-        for revision in range(2,27):self.api.store.put(A,revision,document(str(revision)))
+        for revision in range(2,27):self.api.store.put(A,revision,document('Revision '+str(revision)))
         with self.api.store.connect() as db:
             self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
             self.assertEqual(db.execute('SELECT count(*) FROM history').fetchone()[0],20)

@@ -210,3 +210,8 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
    Keep the complete shell on that viewport; never leave an unpainted strip. */
 html{height:100%;overflow:hidden;overscroll-behavior:none}
 body{position:fixed;left:0;right:0;top:var(--visible-top,0px);height:var(--visible-height,100dvh);overscroll-behavior:none}
+
+/* File controls share the scene transform, but never intercept notebook editing. */
+.attachment-badge{position:absolute;width:30px;height:30px;border:1px solid #8da99c;border-radius:9px;background:#fafbf9;display:grid;place-items:center;color:#507e68;padding:5px;z-index:2147483640;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+.attachment-badge[hidden]{display:none}.attachment-badge.has-files{background:#e8f3e7}.attachment-badge svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#files-panel{max-height:calc(100% - 24px);overflow-y:auto}#files-panel h1{overflow-wrap:anywhere;min-width:0}.files-help{font-size:13px;color:#68776c;line-height:1.5}.file-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-bottom:1px solid #aec5b6}.file-item a{overflow-wrap:anywhere;color:#28705a;grid-column:1;min-width:0}.file-item small{grid-column:1;color:#68776c}.file-item button{grid-column:2;grid-row:1/3;align-self:center;min-height:44px}.files-add{width:100%;min-height:44px}.files-empty{color:#68776c}#files-panel [role=status]{overflow-wrap:anywhere}

@@ -159,3 +159,13 @@
 - User approved the keyboard behavior on their phone and requested fully automatic notebook saving in the same pending31 release. Remove notebook Save and success/typing labels; retain only global sync status (errors stay visible there). Commit locally after debounce, push while the editor is focused without merging remote DOM, and flush+sync immediately on a tap outside the card. Remote conflicts wait for a safe blur and preserve both versions. Keep account binding and old-account migration checks. Move the document badge to a nearby circle edge when it would cover the notebook toolbar; preserve the connector endpoint and keep resize reachable.
 
 - The user approved the combined keyboard/autosave31 preview with «Ок» and authorized publication. Publish both changes together; backend/API/schema are unchanged, so do not restart the backend for this release.
+
+## Attachments32 (10.12 request; approved release)
+
+- Any topic can have file IDs in optional node.files; preserve them through JSON, conflict map copies and hierarchy changes. File bytes and authoritative metadata belong to the authenticated account, in the same SQLite for centralized backups. Never put bytes in browser storage/SW or public static directories.
+- Uploads require same-origin writes and expected account matching ID; every metadata/download request checks ID. Use server type/signature/package limits, UUID keys, download-only octet-stream/CSP sandbox/nosniff/no-store. Never claim these checks are antivirus. Limits100MiB/file1000MiB/account2000files100references/node, two concurrent uploads.
+- Paperclip is a separate circle-edge shortcut, away from notebooks/badges; explicitly set pointer-events:auto because #notebooks disables events by inheritance. Test actual elementFromPoint/tap at320/390/900 with an open notebook, not just badge presence.
+- Unlink removes only the node reference; preserve bytes for other node/map/history references. No orphan GC yet; retained bytes count toward quota. JSON/Markdown are not portable file bundles. Say so in the file UI and docs.
+- Preview32 must remain synthetic and separate on8112. Release requires explicit approval, verified backup, schema2-compatible backup.py,101MiB API proxy, new client module and own backend restart; preserve all production DB writes. Do not restart the old preview28 process or expose real account storage in preview.
+
+- User approved32 preview on10.12 and explicitly requested push/deploy after replacing paperclip with a flat conventional wire outline and raising limits to100MiB/file1000MiB/account. Do not request approval again for this release. Large transfers need900s client/server/proxy timeouts.

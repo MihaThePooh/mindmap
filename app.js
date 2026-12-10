@@ -1,24 +1,26 @@
-import {importHubMaps} from './migration.js?v=31';
+import {createAttachments} from './attachments.js?v=32';
+import {importHubMaps} from './migration.js?v=32';
 await importHubMaps();
-import './install.js?v=31';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=31';
-import {createScene,createNotebooks} from './scene.js?v=31';
-import {attachSwipe} from './swipe-sheet.js?v=31';
-import {createCloud} from './cloud.js?v=31';
-import {markdownZip} from './export.js?v=31';
-const previewNamespace=location.pathname==='/preview/mindmaps-keyboard31/'?'mindmap.keyboard31':location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
+import './install.js?v=32';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=32';
+import {createScene,createNotebooks} from './scene.js?v=32';
+import {attachSwipe} from './swipe-sheet.js?v=32';
+import {createCloud} from './cloud.js?v=32';
+import {markdownZip} from './export.js?v=32';
+const previewNamespace=location.pathname==='/preview/mindmaps-files32/'?'mindmap.files32':location.pathname==='/preview/mindmaps-keyboard31/'?'mindmap.keyboard31':location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
 const $=s=>document.querySelector(s),key=previewNamespace?previewNamespace+'.maps':'mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null,uiReady=false;
 const cloudEnabled=location.pathname==='/mindmap/'||Boolean(previewNamespace);
 const statusText={saved:'Сохранено на сервере',syncing:'Синхронизация…',pending:'На устройстве · отправка…',offline:'Без связи · копия на устройстве',auth:'Войди в хаб · копия на устройстве',local:'Сохранено на устройстве',conflict:'Сохранено · есть копия изменений','local-error':'Не сохранено · скачай копию','metadata-error':'Ошибка синхронизации · скачай копию',rejected:'Сервер не принял копию · скачай JSON'};
 const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;data=next;history=[];scene.reset();render()}});
 try{const raw=localStorage.getItem(key);failedRaw=raw;const local=raw?validate(JSON.parse(raw)):null;data=await cloud.start(local)}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию';cloud.stop()}
-export const VERSION=31;$('#version').textContent='Версия '+VERSION;
+export const VERSION=32;$('#version').textContent='Версия '+VERSION;
 let copiedColor=null;
 let keyboardOpen=false,keyboardOwner=null,keyboardShift={x:0,y:0},normalHeight=window.visualViewport?.height||innerHeight,viewportWidth=innerWidth;
 let history=[],zoom=1,pan={x:0,y:0},contextId=null,job=null,contextSerial=0,contextFrame=0,contextClosing=false,contextSource=null;
 const current=()=>data.maps.find(m=>m.id===data.currentMap);
 const notebooks=createNotebooks({getMap:current,element,save,onChange:()=>render(),getKeyboardNote:()=>keyboardOpen&&keyboardOwner?.map===current().id?keyboardOwner.node:null});
-const scene=createScene({getMap:current,bindNode,element,onFrame:notebooks.draw,getLayoutHeight:()=>keyboardOpen?normalHeight-$('header').offsetHeight:null});
+const attachments=createAttachments({getMap:current,getAccount:()=>cloud.metadata?.account,enabled:cloudEnabled,prepare:async()=>{if(!notebooks.flush())throw Error('Не удалось сохранить конспект.');await cloud.sync(true)},save,onChange:()=>render()});
+const scene=createScene({getMap:current,bindNode,element,onFrame:(points,frame)=>{notebooks.draw(points,frame);attachments.draw(points,frame)},getLayoutHeight:()=>keyboardOpen?normalHeight-$('header').offsetHeight:null});
 
 function save(){if(loadError){status.textContent='Ошибка чтения · скачай копию';return false}return cloud.save(data)}
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
@@ -54,7 +56,7 @@ function hideContext(){
  }frame(start);
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context,.node'))hideContext()});document.addEventListener('keydown',e=>{if(e.key==='Escape')hideContext()});
-for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action==='reset'){if(loadError)return;resetPlacement(current(),current().focus,id);validate(data);save();render(true)}else if(b.dataset.action==='note')showNote(id);else if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
+for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action==='reset'){if(loadError)return;resetPlacement(current(),current().focus,id);validate(data);save();render(true)}else if(b.dataset.action==='note')showNote(id);else if(b.dataset.action==='files')attachments.open(id);else if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
 function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#clear-note').hidden=action!=='note';$('#form-error').textContent='';$('#submit').textContent=action==='add'?'Добавить тему':'Сохранить';
  const titles={add:'Новая тема',rename:'Название темы',note:'Конспект темы',color:'Цвет темы',newmap:'Новая карта',mapname:'Название карты'};$('#dialog-title').textContent=titles[action];
  const label=element('label',action==='note'?n.title:action==='add'?'Связь с темой «'+n.title+'»':action==='color'?'Свой цвет':'Название');label.htmlFor='value';fields.append(label);let input;

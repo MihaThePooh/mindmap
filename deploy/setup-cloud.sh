@@ -26,3 +26,5 @@ install -m 644 "$ROOT/cloud.js" /srv/mindmap/cloud.js
 install -m 644 "$ROOT/export.js" /srv/mindmap/export.js
 python3 "$ROOT/deploy/configure.py" "$DOMAIN"
 install -m 644 "$ROOT/notebook-editor.js" /srv/mindmap/notebook-editor.js
+
+install -m 644 "$ROOT/attachments.js" /srv/mindmap/attachments.js

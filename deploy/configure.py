@@ -6,7 +6,8 @@ import subprocess
 
 def patch(text, route):
     if '# BEGIN mindmap cloud storage' in text:
-        return text
+        start=text.index('# BEGIN mindmap cloud storage');end=text.index('# END mindmap cloud storage',start)
+        return text[:start]+'# BEGIN mindmap cloud storage\n'+route+'    '+text[end:]
     marker='    # BEGIN mindmap independent origin'
     if text.count(marker)!=1:
         raise ValueError('Expected exactly one existing mindmap origin block')

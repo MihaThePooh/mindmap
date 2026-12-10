@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Private, revisioned mindmap storage. No credentials or external packages."""
 import math
+import io
+import re
+import zipfile
+import hashlib
+import unicodedata
+import threading
+from urllib.parse import unquote, quote
 import json
 import os
 import sqlite3
@@ -12,6 +19,70 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 MAX_BYTES = 5_000_000
+MAX_FILE = 100 * 1024 * 1024
+ACCOUNT_FILES = 1000 * 1024 * 1024
+
+
+def inspect_file(name, raw):
+    # Use an allowlist and real signatures; never trust browser MIME types.
+    if not name or len(name) > 180 or any(unicodedata.category(c).startswith('C') for c in name) or '/' in name or '\\' in name:
+        raise ValueError('invalid_filename')
+    ext = name.rsplit('.', 1)[-1].lower()
+    if raw.startswith((b'MZ', b'\x7fELF', b'#!')):
+        raise ValueError('file_type_forbidden')
+    kinds = {
+        'pdf': ('application/pdf', raw.startswith(b'%PDF-')),
+        'png': ('image/png', raw.startswith(b'\x89PNG\r\n\x1a\n')),
+        'jpg': ('image/jpeg', raw.startswith(b'\xff\xd8\xff')),
+        'jpeg': ('image/jpeg', raw.startswith(b'\xff\xd8\xff')),
+        'gif': ('image/gif', raw.startswith((b'GIF87a', b'GIF89a'))),
+        'webp': ('image/webp', raw.startswith(b'RIFF') and raw[8:12] == b'WEBP'),
+        'mp3': ('audio/mpeg', raw.startswith(b'ID3') or len(raw)>1 and raw[0]==255 and raw[1]&224==224),
+        'wav': ('audio/wav', raw.startswith(b'RIFF') and raw[8:12] == b'WAVE'),
+        'ogg': ('audio/ogg', raw.startswith(b'OggS')),
+        'flac': ('audio/flac', raw.startswith(b'fLaC')),
+        'heic': ('image/heic', raw[4:8] == b'ftyp' and raw[8:12] in (b'heic',b'heix',b'hevc',b'hevx',b'mif1')),
+        'avif': ('image/avif', raw[4:8] == b'ftyp' and raw[8:12] in (b'avif',b'avis')),
+        'djvu': ('image/vnd.djvu', raw.startswith(b'AT&TFORM') and raw[12:16] in (b'DJVU',b'DJVM')),
+        'mp4': ('video/mp4', raw[4:8] == b'ftyp'),
+        'webm': ('video/webm', raw.startswith(b'\x1aE\xdf\xa3')),
+    }
+    if ext in kinds and kinds[ext][1]:
+        return kinds[ext][0]
+    if ext in ('txt', 'md', 'csv', 'fb2'):
+        try:
+            text = raw.decode('utf-8-sig')
+        except UnicodeError:
+            raise ValueError('text_utf8_required')
+        if '\x00' in text or ext == 'fb2' and ('<FictionBook' not in text or '<!DOCTYPE' in text.upper() or '<!ENTITY' in text.upper()):
+            raise ValueError('file_type_forbidden')
+        return 'text/plain; charset=utf-8' if ext != 'fb2' else 'application/x-fictionbook+xml'
+    packages = {'docx': 'word/document.xml', 'xlsx': 'xl/workbook.xml', 'pptx': 'ppt/presentation.xml', 'epub': 'META-INF/container.xml', 'odt': 'content.xml', 'ods': 'content.xml', 'odp': 'content.xml'}
+    if ext in packages:
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                entries = archive.infolist()
+                if len(entries)>3000 or sum(e.file_size for e in entries)>100*1024*1024:
+                    raise ValueError('package_too_large')
+                for e in entries:
+                    path = e.filename.lower()
+                    if e.flag_bits & 1 or path.startswith('/') or '..' in path.split('/') or '\\' in path or (e.external_attr>>16)&0o170000==0o120000 or any(x in path for x in ('vbaproject', '/embeddings/', 'activex/')) or path.endswith(('.exe','.dll','.js','.vbs','.bat','.cmd','.ps1','.sh','.com','.scr','.jar','.msi')):
+                        raise ValueError('file_type_forbidden')
+                for e in entries:
+                    if e.filename.lower().endswith(('.xml','.rels','.xhtml','.html','.opf','.ncx')):
+                        body = archive.read(e).lower()
+                        if any(marker in body for marker in (b'<!entity', b'<script', b'javascript:', b'targetmode="external"', b"targetmode='external'")):
+                            raise ValueError('file_type_forbidden')
+                if packages[ext] not in archive.namelist() or archive.testzip():
+                    raise ValueError('invalid_package')
+                if ext == 'epub' and archive.read('mimetype') != b'application/epub+zip':
+                    raise ValueError('invalid_package')
+                if ext in ('odt','ods','odp') and archive.read('mimetype') != {'odt':b'application/vnd.oasis.opendocument.text','ods':b'application/vnd.oasis.opendocument.spreadsheet','odp':b'application/vnd.oasis.opendocument.presentation'}[ext]:
+                    raise ValueError('invalid_package')
+            return {'docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','epub':'application/epub+zip','odt':'application/vnd.oasis.opendocument.text','ods':'application/vnd.oasis.opendocument.spreadsheet','odp':'application/vnd.oasis.opendocument.presentation'}[ext]
+        except (zipfile.BadZipFile, KeyError, RuntimeError, NotImplementedError):
+            raise ValueError('invalid_package')
+    raise ValueError('file_type_forbidden')
 
 
 def validate(data):
@@ -48,6 +119,10 @@ def validate(data):
                 for pair in ranges:
                     check(isinstance(pair,list) and len(pair)==2 and all(type(x) is int for x in pair) and end<=pair[0]<pair[1]<=length)
                     end=pair[1]
+            if 'files' in n:
+                check(isinstance(n['files'], list) and len(n['files']) <= 100 and all(isinstance(f,str) for f in n['files']))
+                check(len(set(n['files'])) == len(n['files']))
+                check(all(isinstance(f, str) and re.fullmatch(r'[0-9a-f]{32}', f) for f in n['files']))
             ids[n['id']] = n
         root = m.get('root')
         check(isinstance(root, str) and root in ids and ids[root].get('parent') is None)
@@ -120,7 +195,12 @@ class Store:
                     account TEXT NOT NULL, revision INTEGER NOT NULL,
                     data TEXT NOT NULL, updated INTEGER NOT NULL,
                     PRIMARY KEY (account, revision));
-                PRAGMA user_version=1;
+                CREATE TABLE IF NOT EXISTS attachments (
+                    id TEXT PRIMARY KEY, account TEXT NOT NULL, name TEXT NOT NULL,
+                    mime TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+                    created INTEGER NOT NULL, data BLOB NOT NULL);
+                CREATE INDEX IF NOT EXISTS attachment_accounts ON attachments(account);
+                PRAGMA user_version=2;
             ''')
 
     def connect(self):
@@ -158,6 +238,29 @@ class Store:
                 db.execute('DELETE FROM history WHERE account=? AND revision <= ?', (account, revision-20))
             db.execute('INSERT OR REPLACE INTO documents VALUES(?,?,?,?)', (account, revision+1, raw, now))
             return 200, dict(account=account, revision=revision+1, data=data, updated=now)
+
+
+    def upload(self, account, name, raw):
+        if not 0 < len(raw) <= MAX_FILE:
+            raise ValueError('file_too_large')
+        mime = inspect_file(name, raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            old = db.execute('SELECT id,name,mime,size FROM attachments WHERE account=? AND sha256=? AND name=?', (account,digest,name)).fetchone()
+            if old:
+                return dict(old)
+            size, count = db.execute('SELECT COALESCE(SUM(size),0),COUNT(*) FROM attachments WHERE account=?',(account,)).fetchone()
+            if size + len(raw) > ACCOUNT_FILES or count >= 2000:
+                raise ValueError('storage_quota')
+            key = uuid.uuid4().hex
+            db.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?,?,?)',(key,account,name,mime,len(raw),digest,int(time.time()),raw))
+            return dict(id=key,name=name,mime=mime,size=len(raw))
+
+    def attachment(self, account, key, content=True):
+        fields = '*' if content else 'id,name,mime,size'
+        with self.connect() as db:
+            return db.execute('SELECT '+fields+' FROM attachments WHERE account=? AND id=?',(account,key)).fetchone()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -232,8 +335,76 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.reply(503, {'error': 'storage_unavailable'})
 
+    def file_api(self, upload=False):
+        if upload and self.headers.get('Origin') not in self.server.origins:
+            self.reply(403, {'error':'origin_forbidden'})
+            return
+        account = self.account()
+        if not account:
+            return
+        slot = False
+        if upload:
+            slot = self.server.upload_slots.acquire(blocking=False)
+            if not slot:
+                self.reply(429, {'error':'upload_busy'})
+                return
+        try:
+            if upload:
+                self.connection.settimeout(900)
+                if self.headers.get('X-Mindmap-Account') != account:
+                    self.reply(403, {'error':'account_changed'})
+                    return
+                size = int(self.headers.get('Content-Length', '0'))
+                if self.headers.get('Transfer-Encoding') or not 0 < size <= MAX_FILE:
+                    self.reply(413, {'error':'file_too_large'})
+                    return
+                raw = self.rfile.read(size)
+                if len(raw) != size:
+                    raise ValueError('incomplete_upload')
+                name = unquote(self.headers.get('X-Filename', ''), errors='strict')
+                self.reply(201, self.server.store.upload(account, name, raw))
+                return
+            route = self.path.split('?')[0]
+            key = route.split('/')[-1]
+            if not re.fullmatch(r'[0-9a-f]{32}',key):
+                self.reply(404, {'error':'not_found'})
+                return
+            row = self.server.store.attachment(account,key,content=not route.startswith('/files/meta/'))
+            if not row:
+                self.reply(404, {'error':'not_found'})
+                return
+            if route.endswith('/'+key) and route.startswith('/files/meta/'):
+                self.reply(200, {k:row[k] for k in ('id','name','mime','size')})
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Disposition', "attachment; filename=download; filename*=UTF-8''"+quote(row['name'],safe=''))
+            self.send_header('Content-Security-Policy', "sandbox; default-src 'none'")
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(row['size']))
+            self.end_headers()
+            self.wfile.write(row['data'])
+        except (ValueError, UnicodeError) as error:
+            code = str(error)
+            self.reply(413 if code in ('storage_quota','file_too_large','package_too_large') else 400, {'error':code if code in ('storage_quota','file_too_large','package_too_large','text_utf8_required','invalid_filename') else 'file_type_forbidden'})
+        except Exception:
+            self.reply(503, {'error':'storage_unavailable'})
+        finally:
+            if slot:
+                self.server.upload_slots.release()
+
+    def do_POST(self):
+        if self.path == '/files':
+            self.file_api(True)
+        else:
+            self.reply(404, {'error':'not_found'})
+
     def do_GET(self):
-        self.handle_api()
+        if re.fullmatch(r'/files/(?:meta/)?[0-9a-f]{32}', self.path.split('?')[0]):
+            self.file_api()
+        else:
+            self.handle_api()
 
     def do_PUT(self):
         self.handle_api(True)
@@ -241,6 +412,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def make_server(address, database, identity, origins, preview=False):
     server = ThreadingHTTPServer(address, Handler)
+    server.upload_slots = threading.BoundedSemaphore(2)
     server.preview = preview
     server.store = Store(database)
     server.identity = identity.rstrip('/')
