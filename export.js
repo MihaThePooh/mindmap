@@ -1,3 +1,4 @@
+import {noteMarkdown} from './notebook-editor.js?v=30';
 // A dependency-free ZIP of UTF-8 Markdown files; JSON remains the exact backup.
 const encoder=new TextEncoder();
 const line=s=>String(s).replace(/[\r\n\t]+/g,' ').replace(/([\\`*_{}\[\]<>#|])/g,'\\$1');
@@ -7,7 +8,7 @@ export function markdown(map){
  const stack=[...map.nodes.filter(n=>n.parent===null)].reverse().map(n=>({n,depth:0}));
  while(stack.length){const {n,depth}=stack.pop();out.push('  '.repeat(Math.min(depth,40))+'- '+line(n.title));for(const child of [...(children.get(n.id)||[])].reverse())stack.push({n:child,depth:depth+1})}
  out.push('','## Конспекты','');
- for(const n of map.nodes){if(!n.note)continue;const path=[],seen=new Set();let at=n;while(at&&!seen.has(at.id)){seen.add(at.id);path.unshift(at.title);at=ids.get(at.parent)}out.push('### '+line(n.title),'','Путь: '+path.map(line).join(' → '),'',n.note,'')}
+ for(const n of map.nodes){if(!n.note)continue;const path=[],seen=new Set();let at=n;while(at&&!seen.has(at.id)){seen.add(at.id);path.unshift(at.title);at=ids.get(at.parent)}out.push('### '+line(n.title),'','Путь: '+path.map(line).join(' → '),'',noteMarkdown(n.note,n.noteBold||[]),'')}
  if(map.links.length){out.push('## Дополнительные связи','');for(const [a,b] of map.links)out.push('- '+line(ids.get(a).title)+' ↔ '+line(ids.get(b).title));out.push('')}
  return out.join('\n')+'\n';
 }

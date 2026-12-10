@@ -64,6 +64,13 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.api.store.get(A)['revision'],1)
         huge=document('x'*20001)
         with self.assertRaises(ValueError):self.api.store.put(A,1,huge)
+    def test_bold_ranges_validate_utf16_and_reject_overlap(self):
+        d=document('😀 слово');d['maps'][0]['nodes'][0]['noteBold']=[[0,2]]
+        server.validate(d)
+        for ranges in [[[0,999]],[[0,3],[2,4]],[['0',2]],[[2,2]]]:
+            bad=copy.deepcopy(d);bad['maps'][0]['nodes'][0]['noteBold']=ranges
+            with self.assertRaises(ValueError):server.validate(bad)
+
     def test_backup_actual_restore(self):
         self.api.store.put(A,0,document('Before backup'))
         import sqlite3

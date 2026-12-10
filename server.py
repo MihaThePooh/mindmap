@@ -42,6 +42,12 @@ def validate(data):
             if 'color' in n:
                 c = n['color']
                 check(isinstance(c, str) and len(c) == 7 and c[0] == '#' and all(x in '0123456789abcdefABCDEF' for x in c[1:]))
+            if 'noteBold' in n:
+                ranges=n['noteBold'];check(isinstance(ranges,list) and len(ranges)<=10000)
+                end=0;length=len(n['note'].encode('utf-16-le','surrogatepass'))//2
+                for pair in ranges:
+                    check(isinstance(pair,list) and len(pair)==2 and all(type(x) is int for x in pair) and end<=pair[0]<pair[1]<=length)
+                    end=pair[1]
             ids[n['id']] = n
         root = m.get('root')
         check(isinstance(root, str) and root in ids and ids[root].get('parent') is None)
