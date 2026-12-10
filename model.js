@@ -90,3 +90,19 @@ export function topicInk(color){
  const value=String(color).replace('#',''),rgb=[0,2,4].map(i=>parseInt(value.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4),l=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
  return (l+.05)/.05>=1.05/(l+.05)?'#17211d':'#ffffff';
 }
+
+export function resetMapColors(map){for(const node of map.nodes)delete node.color;return map}
+export function resetMapPlacements(map){
+ // Detached anchors define standalone tree origins; keep their hierarchy intact.
+ for(const field of ['placements','positions','treePositions'])delete map[field];
+ return map;
+}
+
+export function clipboardColor(text){
+ if(typeof text!=='string')return null;const value=text.trim();
+ const hex=value.match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
+ if(hex){const code=hex[1];return '#'+(code.length===3?[...code].map(c=>c+c).join(''):code).toLowerCase()}
+ const rgb=value.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i);
+ if(rgb&&rgb.slice(1).every(n=>Number(n)<=255))return '#'+rgb.slice(1).map(n=>Number(n).toString(16).padStart(2,'0')).join('');
+ return null;
+}

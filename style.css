@@ -183,3 +183,19 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 .canvas-tools{z-index:15}
 /* Captions are positioned independently; padding must not impose a zoom floor. */
 .node,.node.active{padding:0}
+
+/* Compact map tools stay reachable above every canvas notebook. */
+.canvas-tools{left:calc(8px + env(safe-area-inset-left));top:calc(var(--visible-bottom,100dvh) - 56px - env(safe-area-inset-bottom))}
+#map-tools .more-dots{fill:currentColor;stroke:none}
+#map-actions{position:absolute;left:0;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:8px;min-width:215px;opacity:0;visibility:hidden;transform:translateY(12px);pointer-events:none;transition:opacity .18s,transform .18s,visibility 0s .18s}
+.canvas-tools[data-expanded=true] #map-actions{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto;transition-delay:0s}
+#map-actions button{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 3px 14px #263b2410;font-size:13px;text-align:left;white-space:nowrap}
+#map-actions button:hover{background:#e8eee8}#map-actions svg{width:22px;height:22px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:reduce){#map-actions{transition:none}}
+#map-actions{max-height:max(44px,calc(var(--visible-height,100dvh) - 116px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+
+#dialog .selected-color{height:92px}
+.color-clipboard-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.color-clipboard-actions button{flex:1 1 140px;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-size:13px}
+.color-clipboard-actions button:hover{background:#e8eee8}
+.color-clipboard-status{margin:0 0 12px;min-height:18px;font-size:12px;line-height:1.4;color:var(--accent)}
