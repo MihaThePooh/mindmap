@@ -1,27 +1,28 @@
-import {importHubMaps} from './migration.js?v=30';
+import {importHubMaps} from './migration.js?v=31';
 await importHubMaps();
-import './install.js?v=30';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=30';
-import {createScene,createNotebooks} from './scene.js?v=30';
-import {attachSwipe} from './swipe-sheet.js?v=30';
-import {createCloud} from './cloud.js?v=30';
-import {markdownZip} from './export.js?v=30';
-const previewNamespace=location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
+import './install.js?v=31';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=31';
+import {createScene,createNotebooks} from './scene.js?v=31';
+import {attachSwipe} from './swipe-sheet.js?v=31';
+import {createCloud} from './cloud.js?v=31';
+import {markdownZip} from './export.js?v=31';
+const previewNamespace=location.pathname==='/preview/mindmaps-keyboard31/'?'mindmap.keyboard31':location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
 const $=s=>document.querySelector(s),key=previewNamespace?previewNamespace+'.maps':'mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null,uiReady=false;
 const cloudEnabled=location.pathname==='/mindmap/'||Boolean(previewNamespace);
 const statusText={saved:'Сохранено на сервере',syncing:'Синхронизация…',pending:'На устройстве · отправка…',offline:'Без связи · копия на устройстве',auth:'Войди в хаб · копия на устройстве',local:'Сохранено на устройстве',conflict:'Сохранено · есть копия изменений','local-error':'Не сохранено · скачай копию','metadata-error':'Ошибка синхронизации · скачай копию',rejected:'Сервер не принял копию · скачай JSON'};
 const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;data=next;history=[];scene.reset();render()}});
 try{const raw=localStorage.getItem(key);failedRaw=raw;const local=raw?validate(JSON.parse(raw)):null;data=await cloud.start(local)}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию';cloud.stop()}
-export const VERSION=30;$('#version').textContent='Версия '+VERSION;
+export const VERSION=31;$('#version').textContent='Версия '+VERSION;
 let copiedColor=null;
+let keyboardOpen=false,keyboardOwner=null,keyboardShift={x:0,y:0},normalHeight=window.visualViewport?.height||innerHeight,viewportWidth=innerWidth;
 let history=[],zoom=1,pan={x:0,y:0},contextId=null,job=null,contextSerial=0,contextFrame=0,contextClosing=false,contextSource=null;
 const current=()=>data.maps.find(m=>m.id===data.currentMap);
-const notebooks=createNotebooks({getMap:current,element,save,onChange:()=>render()});
-const scene=createScene({getMap:current,bindNode,element,onFrame:notebooks.draw});
+const notebooks=createNotebooks({getMap:current,element,save,onChange:()=>render(),getKeyboardNote:()=>keyboardOpen&&keyboardOwner?.map===current().id?keyboardOwner.node:null});
+const scene=createScene({getMap:current,bindNode,element,onFrame:notebooks.draw,getLayoutHeight:()=>keyboardOpen?normalHeight-$('header').offsetHeight:null});
 
 function save(){if(loadError){status.textContent='Ошибка чтения · скачай копию';return false}return cloud.save(data)}
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
-function focus(id,remember=true,expand=true){if(scene.busy)return;zoom=1;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);if(expand)m.expanded=[...new Set([...(m.expanded||[]),...path(m,m.focus).map(n=>n.id),...path(m,id).map(n=>n.id)])];m.focus=id;pan={x:0,y:0};hideContext();save();render(true)}
+function focus(id,remember=true,expand=true){if(scene.busy)return;zoom=1;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);if(expand)m.expanded=[...new Set([...(m.expanded||[]),...path(m,m.focus).map(n=>n.id),...path(m,id).map(n=>n.id)])];m.focus=id;clearKeyboardShift();keyboardOwner=null;pan={x:0,y:0};hideContext();save();render(true)}
 function render(animate=false){
  const m=current(),n=m.nodes.find(v=>v.id===m.focus);
  scene.render({animate,pan,zoom});
@@ -83,23 +84,23 @@ $('#form').onsubmit=e=>{e.preventDefault();try{const {action,id}=job,m=current()
  if(action==='newmap'){const mapid=uid(),root=uid();data.maps.push({id:mapid,title:value,root,focus:root,nodes:[{id:root,title:value,parent:null,note:''}],links:[]});data.currentMap=mapid;history=[]}
  if(action==='mapname'){m.title=value;m.nodes.find(t=>t.id===m.root).title=value;}validate(data);if(!save())throw Error('Не удалось сохранить на устройстве. Текст остаётся в форме — скачай копию карт.');$('#dialog').close();render(true);if(action==='note')showNote(id);
  }catch(err){$('#form-error').textContent=err.message}};
-$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];pan={x:0,y:0};zoom=1;scene.reset();save();$('#drawer').close();render()};const rename=element('button',undefined,'rename-map map-icon');rename.innerHTML=mapIcon('pen');rename.setAttribute('aria-label','Переименовать карту «'+m.title+'»');rename.title='Переименовать';rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};const remove=element('button',undefined,'delete-map map-icon');remove.innerHTML=mapIcon('trash');remove.title='Удалить';remove.setAttribute('aria-label','Удалить карту «'+m.title+'»');remove.onclick=()=>{
+$('#close').onclick=()=>$('#dialog').close();$('#menu').onclick=()=>{hideContext();const list=$('#map-list');list.replaceChildren();for(const m of data.maps){const row=element('div',undefined,'map-row'),b=element('button',m.title,'menu-row'+(m.id===data.currentMap?' selected':''));b.onclick=()=>{data.currentMap=m.id;history=[];clearKeyboardShift();keyboardOwner=null;pan={x:0,y:0};zoom=1;scene.reset();save();$('#drawer').close();render()};const rename=element('button',undefined,'rename-map map-icon');rename.innerHTML=mapIcon('pen');rename.setAttribute('aria-label','Переименовать карту «'+m.title+'»');rename.title='Переименовать';rename.onclick=()=>{data.currentMap=m.id;$('#drawer').close();edit('mapname',m.root)};const remove=element('button',undefined,'delete-map map-icon');remove.innerHTML=mapIcon('trash');remove.title='Удалить';remove.setAttribute('aria-label','Удалить карту «'+m.title+'»');remove.onclick=()=>{
  if(loadError)return;if(!confirm('Удалить карту «'+m.title+'» со всеми темами и конспектами?'))return;
  const next=JSON.parse(JSON.stringify(data));next.maps=next.maps.filter(v=>v.id!==m.id);
  if(!next.maps.length){const id=uid(),root=uid();next.maps.push({id,title:'Новая карта',root,focus:root,nodes:[{id:root,title:'Новая карта',parent:null,note:''}],links:[]})}
  if(next.currentMap===m.id)next.currentMap=next.maps[0].id;
  try{validate(next);if(!cloud.save(next))throw Error('storage')}catch{status.textContent='Не удалось удалить · сохранение недоступно';return}
- data=next;history=[];pan={x:0,y:0};zoom=1;scene.reset();$('#drawer').close();render();$('#menu').click();
+ data=next;history=[];clearKeyboardShift();keyboardOwner=null;pan={x:0,y:0};zoom=1;scene.reset();$('#drawer').close();render();$('#menu').click();
  };row.append(b,rename,remove);list.append(row)}$('#drawer').showModal()};$('#new-map').onclick=()=>{$('#drawer').close();edit('newmap',current().root)};
 $('#export').onclick=()=>{notebooks.flush();const blob=new Blob([loadError&&failedRaw?failedRaw:JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download='mindmaps-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#export-markdown').onclick=()=>{notebooks.flush();if(loadError){alert('Не удалось прочитать карты. Скачай исходную JSON-копию.');return}const url=URL.createObjectURL(markdownZip(data)),a=element('a');a.href=url;a.download='mindmaps-markdown-'+new Date().toISOString().slice(0,10)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('#import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5_000_000)throw Error('Файл слишком большой');const next=validate(JSON.parse(await file.text()));if(!confirm('Заменить текущие карты содержимым копии? Перед этим можно скачать свои карты.'))return;if(!cloud.save(next))throw Error('Не удалось сохранить копию');data=next;loadError=false;cloud.resume();history=[];scene.reset();$('#drawer').close();render()}catch(err){status.textContent='Импорт не выполнен';alert(err.message)}finally{e.target.value=''}};
-$('#home').onclick=()=>{setMapTools(false,true);if(loadError)return;suppressGestureClick=false;hideContext();if(drag){clearTimeout(drag.timer);if(drag.mode==='node')restorePlacement(drag.before);drag=null;delete canvas.dataset.dragNode}notebooks.cancelGestures();notebooks.flush();if(document.activeElement?.matches('.notebook-editor'))document.activeElement.blur();pointers.clear();pinch=null;pinching=false;touchFallback=false;delete canvas.dataset.multitouch;const m=current();for(const c of Object.values(m.noteCards||{}))c.open=false;m.expanded=[m.root];m.focus=m.root;pan={x:0,y:0};zoom=1;history=[];scene.recenter();save();$('#drawer').close();render(true)};
+$('#home').onclick=()=>{setMapTools(false,true);if(loadError)return;suppressGestureClick=false;hideContext();if(drag){clearTimeout(drag.timer);if(drag.mode==='node')restorePlacement(drag.before);drag=null;delete canvas.dataset.dragNode}notebooks.cancelGestures();notebooks.flush();if(document.activeElement?.matches('.notebook-editor'))document.activeElement.blur();pointers.clear();pinch=null;pinching=false;touchFallback=false;delete canvas.dataset.multitouch;const m=current();for(const c of Object.values(m.noteCards||{}))c.open=false;m.expanded=[m.root];m.focus=m.root;clearKeyboardShift();keyboardOwner=null;pan={x:0,y:0};zoom=1;history=[];scene.recenter();save();$('#drawer').close();render(true)};
 function restorePlacement(raw){scene.clearPreview();$('#drag-status').hidden=true;const old=JSON.parse(raw);if(old===null)delete current().placements;else current().placements=old}
 const canvas=$('#canvas');let drag=null,suppressGestureClick=false;
 const pointers=new Map();let pinch=null,pinching=false,touchFallback=false;
 const midpoint=()=>{const [a,b]=[...pointers.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};
-function zoomAt(ratio,from,to){const bounds=canvas.getBoundingClientRect(),camera=scene.camera||{cx:bounds.width/2,cy:bounds.height/2},cx=bounds.left+camera.cx,cy=bounds.top+camera.cy,next=Math.max(.15,Math.min(1.5,zoom*ratio)),factor=next/zoom;pan={x:to.x-cx-(from.x-cx-pan.x)*factor,y:to.y-cy-(from.y-cy-pan.y)*factor};zoom=next;render()}
+function zoomAt(ratio,from,to){const bounds=canvas.getBoundingClientRect(),camera=scene.camera||{cx:bounds.width/2,cy:bounds.height/2},cx=bounds.left+camera.cx,cy=bounds.top+camera.cy,next=Math.max(.15,Math.min(1.5,zoom*ratio)),factor=next/zoom;pan={x:to.x-cx-(from.x-cx-pan.x)*factor,y:to.y-cy-(from.y-cy-pan.y)*factor};keyboardShift={x:keyboardShift.x*factor,y:keyboardShift.y*factor};zoom=next;render()}
 canvas.addEventListener('pointerdown',e=>{
  if(touchFallback||e.pointerType!=='touch'||e.button!==0||scene.busy||e.target.closest('.canvas-tools'))return;
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -169,10 +170,31 @@ drawer.addEventListener('click',event=>{if(event.target!==drawer)return;const r=
 function showStatus(){drawer.close();$('#status-detail').textContent=status.textContent;$('#status-panel').showModal()}
 $('#save-status').onclick=showStatus;$('#menu-status').onclick=showStatus;$('#close-status').onclick=()=>{$('#status-panel').close();$('#save-status').focus()};$('#status-export').onclick=()=>$('#export').click();
 
-// Keep fixed controls inside the visual viewport, including browser/PWA insets.
-let viewportSize='';
-function syncViewport(){const v=window.visualViewport;const size=innerWidth+'x'+(v?.height||innerHeight);if(viewportSize&&viewportSize!==size){clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy||drag){resize=setTimeout(settle,80);return}render()},80)}viewportSize=size;document.documentElement.style.setProperty('--visible-top',(v?.offsetTop||0)+'px');document.documentElement.style.setProperty('--visible-height',(v?.height||innerHeight)+'px');document.documentElement.style.setProperty('--visible-bottom',((v?.offsetTop||0)+(v?.height||innerHeight))+'px')}
+// Follow visual viewport panning as well as keyboard resizing. The shell must
+// cover offsetTop + height, not just height, after Chromium reveals the caret.
+let viewportFrame=0,viewportRetry;
+function clearKeyboardShift(){pan.x-=keyboardShift.x;pan.y-=keyboardShift.y;if(drag?.mode==='pan'){drag.pan.x-=keyboardShift.x;drag.pan.y-=keyboardShift.y}keyboardShift={x:0,y:0}}
+function rememberKeyboardOwner(target){if(target?.matches('.notebook-editor'))keyboardOwner={map:current().id,node:target.dataset.nodeId}}
+function fitKeyboardNotebook(){
+ clearKeyboardShift();render();if(!keyboardOpen||!keyboardOwner||keyboardOwner.map!==current().id)return;
+ const editor=document.querySelector('.notebook-editor[data-node-id="'+CSS.escape(keyboardOwner.node)+'"]'),card=editor?.closest('.notebook-card');if(!card||card.dataset.open!=='true')return;
+ const r=card.getBoundingClientRect(),v=window.visualViewport,top=(v?.offsetTop||0)+$('header').offsetHeight+12,bottom=(v?.offsetTop||0)+(v?.height||innerHeight)-12;
+ const dx=r.width>innerWidth-24?12-r.left:r.left<12?12-r.left:r.right>innerWidth-12?innerWidth-12-r.right:0,dy=r.top<top?top-r.top:r.bottom>bottom?bottom-r.bottom:0;
+ if(dx||dy){keyboardShift={x:dx,y:dy};pan.x+=dx;pan.y+=dy;render()}
+}
+function queueViewportLayout(){if(viewportFrame)return;viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;if(scene.busy||drag){clearTimeout(viewportRetry);viewportRetry=setTimeout(queueViewportLayout,80);return}fitKeyboardNotebook()})}
+function syncViewport(){
+ const v=window.visualViewport,height=v?.height||innerHeight,top=v?.offsetTop||0,active=document.activeElement,editing=active?.matches('input,textarea,select,[contenteditable=true]');
+ if(innerWidth!==viewportWidth){clearKeyboardShift();normalHeight=Math.max(innerHeight,height);viewportWidth=innerWidth;keyboardOpen=false}
+ normalHeight=Math.max(normalHeight,height,innerHeight);rememberKeyboardOwner(active);const next=(keyboardOpen||editing)&&normalHeight-height>100;
+ if(keyboardOpen&&!next)clearKeyboardShift();keyboardOpen=Boolean(next);
+ if(!keyboardOpen&&!editing)normalHeight=Math.max(height,innerHeight);
+ document.documentElement.dataset.keyboardOpen=String(keyboardOpen);
+ document.documentElement.style.setProperty('--visible-top',top+'px');document.documentElement.style.setProperty('--visible-height',height+'px');document.documentElement.style.setProperty('--visible-bottom',(top+height)+'px');
+ queueViewportLayout();
+}
 syncViewport();window.visualViewport?.addEventListener('resize',syncViewport);window.visualViewport?.addEventListener('scroll',syncViewport);window.addEventListener('resize',syncViewport);
+document.addEventListener('focusin',event=>{rememberKeyboardOwner(event.target);if(keyboardOpen)queueViewportLayout()});
 
 function sizeNote(){const input=$('#value');if(input?.tagName!=='TEXTAREA')return;input.style.height='auto';input.style.height=Math.min(Math.max(64,input.scrollHeight+2),Math.max(64,Math.min(360,(window.visualViewport?.height||innerHeight)*.46)))+'px'}
 $('#clear-note').onclick=()=>{const input=$('#value');if(input?.tagName==='TEXTAREA'){input.value='';sizeNote();input.focus()}};
@@ -198,13 +220,10 @@ function mapIcon(kind){
  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(kind==='pen'?'2':'1.8')+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
 }
 
-let noteViewportTimer;
-window.visualViewport?.addEventListener('resize',()=>{clearTimeout(noteViewportTimer);noteViewportTimer=setTimeout(()=>{if(!document.activeElement?.matches('.notebook-editor'))return;render();const card=document.activeElement.closest('.notebook-card'),r=card.getBoundingClientRect(),v=window.visualViewport,top=(v?.offsetTop||0)+60,bottom=(v?.offsetTop||0)+(v?.height||innerHeight)-12,dy=r.top<top?top-r.top:r.bottom>bottom?bottom-r.bottom:0;const dx=r.width>innerWidth-24?12-r.left:r.left<12?12-r.left:r.right>innerWidth-12?innerWidth-12-r.right:0;if(dy||dx){pan.y+=dy;pan.x+=dx;render()}},180)});
-
 // Only pull into the canvas when forms/gestures are idle. Notebook drafts flush
 // before merging; no active textarea is replaced under the user's fingers.
 function syncWhenIdle(){if(loadError||document.hidden||drag||scene.busy||document.querySelector('dialog[open]')||document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))return;cloud.sync()}
-setInterval(syncWhenIdle,15000);window.addEventListener('online',syncWhenIdle);window.addEventListener('focus',syncWhenIdle);document.addEventListener('visibilitychange',syncWhenIdle);
+setInterval(syncWhenIdle,15000);window.addEventListener('online',()=>cloud.sync(true));window.addEventListener('focus',syncWhenIdle);document.addEventListener('visibilitychange',syncWhenIdle);
 $('#status-retry').onclick=()=>{$('#status-panel').close();notebooks.flush();cloud.sync()};
 document.addEventListener('focusout',()=>setTimeout(syncWhenIdle,400));
 
@@ -222,3 +241,9 @@ function resetWholeMap(kind){
  data=next;setMapTools(false,true);hideContext();if(kind==='positions')scene.recenter();render(kind==='positions');
 }
 $('#reset-colors').onclick=()=>resetWholeMap('colors');$('#reset-positions').onclick=()=>resetWholeMap('positions');
+
+// A tap outside the active notebook commits IME/selection edits and sends now.
+document.addEventListener('pointerdown',event=>{
+ const editor=document.activeElement;if(!editor?.matches('.notebook-editor')||event.target.closest('.notebook-card')===editor.closest('.notebook-card'))return;
+ editor.blur();if(notebooks.flush())cloud.sync(true);
+},{capture:true});

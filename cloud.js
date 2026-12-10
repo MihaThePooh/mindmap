@@ -1,4 +1,4 @@
-import {validate,fresh,uid} from './model.js?v=30';
+import {validate,fresh,uid} from './model.js?v=31';
 const KEY='mindmaps-preview-v1',META='mindmap.cloud.v1',copy=v=>structuredClone(v),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Concurrent edits never silently overwrite an entire map. Keep both versions.
 export function mergeDocuments(base,local,remote){
@@ -15,7 +15,7 @@ export function mergeDocuments(base,local,remote){
 }
 function freshEmpty(){const id=uid(),root=uid();return{version:1,currentMap:id,maps:[{id,title:'Новая карта',root,focus:root,nodes:[{id:root,title:'Новая карта',parent:null,note:''}],links:[]}]}}
 export function createCloud({storage=localStorage,fetcher=fetch,url=new URL('api/document',location.href),onData=()=>{},onStatus=()=>{},beforeMerge=()=>{},canSync=()=>true,enabled=true,key=KEY,metaKey=META}={}){
- let doc=null,meta=null,task=null,timer=null,generation=0,stopped=false,blocked=false,conflicts=0;
+ let doc=null,meta=null,task=null,timer=null,generation=0,stopped=false,blocked=false,conflicts=0,deferredRemote=false,rerun=false;
  const status=(state)=>onStatus(state,conflicts);
  try{const raw=storage.getItem(metaKey);meta=raw?JSON.parse(raw):null;if(meta&&(!meta.account||!Number.isSafeInteger(meta.revision)||!meta.base))throw Error();if(meta)validate(meta.base)}catch{blocked=true;status('metadata-error')}
  function persist(){storage.setItem(key,JSON.stringify(doc));if(meta)storage.setItem(metaKey,JSON.stringify(meta))}
@@ -29,21 +29,21 @@ export function createCloud({storage=localStorage,fetcher=fetch,url=new URL('api
   meta={account:remote.account,revision:remote.revision,base:copy(remote.data||doc),pending:!same(doc,remote.data)};persist();if(!same(local,doc))onData(copy(doc));
  }
  async function run(){
-  if(!enabled||blocked||stopped)return;if(!canSync()){schedule(1500);return}status('syncing');
+  if(!enabled||blocked||stopped)return;if(!canSync()&&(!meta||deferredRemote)){schedule(1500);return}status('syncing');
   try{
-   let remote=await request('GET');if(!canSync()){status('pending');schedule(1500);return}reconcile(remote);
+   let remote;if(canSync()){remote=await request('GET');if(!canSync()){if(!meta||remote.account!==meta.account){status('pending');schedule(1500);return}}else{reconcile(remote);deferredRemote=false}}
    for(let attempt=0;attempt<5;attempt++){
     if(!meta.pending){status(conflicts?'conflict':'saved');return}
     const sent=copy(doc),stamp=generation;remote=await request('PUT',{account:meta.account,revision:meta.revision,data:sent});
     if(remote.account!==meta.account)throw Error('account_changed');
-    if(remote.conflict){if(!canSync()){status('pending');schedule(1500);return}reconcile(remote);continue}
+    if(remote.conflict){if(!canSync()){deferredRemote=true;status('pending');schedule(1500);return}reconcile(remote);continue}
     meta.revision=remote.revision;meta.base=copy(sent);meta.pending=generation!==stamp;persist();
     if(!meta.pending){status(conflicts?'conflict':'saved');return}
    }
    status('pending');schedule(1500);
   }catch(error){status(error.auth?'auth':error.rejected?'rejected':'offline');schedule(10000)}
  }
- function sync(){if(task)return task;task=run().finally(()=>{task=null});return task}
+ function sync(immediate=false){if(task){if(immediate)rerun=true;return task}task=run().finally(()=>{task=null;if(rerun){rerun=false;if(!meta||meta.pending)schedule(0)}});return task}
  function schedule(delay){clearTimeout(timer);if(!stopped)timer=setTimeout(sync,delay)}
  async function start(local){doc=local?copy(local):null;if(enabled&&!blocked)await sync();if(!doc)doc=fresh();if(!enabled)status('local');if(blocked)status('metadata-error');return copy(doc)}
  return{start,save,sync,get data(){return copy(doc)},get metadata(){return copy(meta)},resume(){stopped=false;schedule(600)},stop(){stopped=true;clearTimeout(timer)},poll(){schedule(15000)}};

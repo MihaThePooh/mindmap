@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {avoidNotebookBadge} from '../scene.js';
 import {fresh,validate} from '../model.js';
 import {notebookRect,defaultNotebook,resizeNotebook} from '../scene.js';
 test('notebook anchors preserve top alignment and scale rigidly with the topic',()=>{for(const side of ['left','right','top','bottom']){const c={side,w:240,h:280,offset:-30,open:true},p={x:100,y:160,d:70},a=notebookRect(p,c,1),b=notebookRect({x:200,y:320,d:140},c,2);for(const k of ['x','y','w','h','bx','by'])assert.equal(b[k],a[k]*2);if(side==='left'||side==='right')assert.equal(a.y,p.y-p.d/2)}});
@@ -13,3 +14,5 @@ test('pulling the left/bottom corner grows and shrinks with a fixed right/top ed
 test('left/bottom resizing respects minimum dimensions',()=>{const c={side:'right',w:280,h:320,offset:0,open:true},p={x:200,y:300,d:80},a=notebookRect(p,c,1),next={...c,...resizeNotebook(c,900,-900)},b=notebookRect(p,next,1);assert.equal(next.w,180);assert.equal(next.h,160);assert.equal(b.x+b.w,a.x+a.w);assert.equal(b.y,a.y)});
 
 test('diagonal connectors terminate on the visible rounded border at every zoom',()=>{for(const z of [.5,1,1.5])for(const [dx,dy]of [[-40,-200],[150,260],[-200,100],[80,-100]]){const p={x:200*z,y:300*z,d:80*z},q=notebookRect(p,{side:'left',w:240,h:240,offset:0,dx,dy,open:true},z),radius=16*z,cx=Math.max(q.x+radius,Math.min(q.x+q.w-radius,q.ex)),cy=Math.max(q.y+radius,Math.min(q.y+q.h-radius,q.ey));assert.ok(Math.abs(Math.hypot(q.ex-cx,q.ey-cy)-radius)<1e-8)}});
+
+test('document badge moves around the circle instead of covering notebook tools',()=>{const p={x:200,y:200,d:80},q={x:20,y:190,w:240,h:360,bx:200,by:240,ex:200,ey:190};const next=avoidNotebookBadge(p,q,1,40);assert.ok(next.by<174||next.by>246||next.bx<4||next.bx>276);assert.ok(Math.abs(Math.hypot(next.bx-p.x,next.by-p.y)-40)<.01);assert.equal(next.ex,q.ex);assert.equal(next.ey,q.ey)});

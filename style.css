@@ -205,3 +205,8 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 .notebook-editor[data-empty=true]::before{content:attr(data-placeholder);position:absolute;left:12px;top:8px;color:#85928d;pointer-events:none}
 .notebook-tools .notebook-bold{margin-right:auto;font:bold 20px/1 Georgia,serif;color:#426b58}
 .notebook-bold[aria-pressed=true]{background:#e8eee8}
+
+/* Android may pan the visual viewport to reveal a contenteditable caret.
+   Keep the complete shell on that viewport; never leave an unpainted strip. */
+html{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;left:0;right:0;top:var(--visible-top,0px);height:var(--visible-height,100dvh);overscroll-behavior:none}
