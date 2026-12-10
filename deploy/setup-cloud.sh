@@ -16,7 +16,11 @@ systemctl daemon-reload
 systemctl enable --now mindmap.service
 systemctl restart mindmap.service
 python3 "$ROOT/deploy/ready.py"
-systemctl enable --now mindmap-backup.timer
+if [ -f /opt/apps-backup/central.py ]; then
+  systemctl disable --now mindmap-backup.timer
+else
+  systemctl enable --now mindmap-backup.timer
+fi
 systemctl start mindmap-backup.service
 install -m 644 "$ROOT/cloud.js" /srv/mindmap/cloud.js
 install -m 644 "$ROOT/export.js" /srv/mindmap/export.js
