@@ -1,3 +1,4 @@
+import {notebookLayers} from './scene.js?v=33';
 // File bytes live only in the authenticated server database, never in localStorage/SW.
 export function createAttachments({getMap,getAccount,prepare,save,onChange,enabled}){
  const panel=document.querySelector('#files-panel'),list=panel.querySelector('.files-list'),message=panel.querySelector('[role=status]'),input=panel.querySelector('input'),add=panel.querySelector('.files-add'),close=panel.querySelector('.files-close');
@@ -41,10 +42,10 @@ export function createAttachments({getMap,getAccount,prepare,save,onChange,enabl
   }catch(error){message.textContent=(completed?'Добавлено: '+completed+'. ':'')+(error.name==='AbortError'?'Загрузка прервана по времени. Можно повторить.':error.message);await refresh()}finally{lock(false)}
  };
  function draw(points,{map,zoom,busy:animating}){
-  const visible=new Set();for(const n of map.nodes){const p=points.get(n.id);if(!p||p.opacity<.01||(!n.files?.length&&n.id!==map.focus))continue;visible.add(n.id);let button=badges.get(n.id);if(!button){button=document.createElement('button');button.type='button';button.className='notebook attachment-badge';button.dataset.filesId=n.id;button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6v10a2 2 0 0 1-4 0V6a4 4 0 0 1 8 0v10a6 6 0 0 1-12 0V7"/></svg>';button.onclick=()=>open(n.id);layer.append(button);badges.set(n.id,button)}button.hidden=false;button.setAttribute('aria-label','Файлы: '+n.title+(n.files?.length?' ('+n.files.length+')':''));button.classList.toggle('has-files',Boolean(n.files?.length));
+  const visible=new Set(),levels=notebookLayers(map);for(const n of map.nodes){const p=points.get(n.id);if(!p||p.opacity<.01||!n.files?.length)continue;visible.add(n.id);let button=badges.get(n.id);if(!button){button=document.createElement('button');button.type='button';button.className='notebook attachment-badge';button.dataset.filesId=n.id;button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6v10a2 2 0 0 1-4 0V6a4 4 0 0 1 8 0v10a6 6 0 0 1-12 0V7"/></svg>';button.onclick=()=>open(n.id);layer.append(button);badges.set(n.id,button)}button.hidden=false;button.setAttribute('aria-label','Файлы: '+n.title+(n.files?.length?' ('+n.files.length+')':''));button.classList.toggle('has-files',Boolean(n.files?.length));
    const avoid=[...layer.querySelectorAll('.notebook-badge:not([hidden]),.notebook-card[data-open=true]')].map(e=>e.getBoundingClientRect());const bounds=document.querySelector('#canvas').getBoundingClientRect();let best=null;
    for(let i=0;i<16;i++){const a=-Math.PI/4+i*Math.PI/8,x=p.x+Math.cos(a)*p.d/2,y=p.y+Math.sin(a)*p.d/2,r=15*zoom;const overlap=avoid.some(b=>x+bounds.x+r>b.left&&x+bounds.x-r<b.right&&y+bounds.y+r>b.top&&y+bounds.y-r<b.bottom);if(!best)best={x,y};if(!overlap){best={x,y};break}}
-   Object.assign(button.style,{left:best.x+'px',top:best.y+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:animating?'none':''});
+   Object.assign(button.style,{left:best.x+'px',top:best.y+'px',zIndex:String((levels.get(n.id)||0)+3),transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:animating?'none':''});
   }
   for(const [id,b]of badges)if(!visible.has(id)){b.remove();badges.delete(id)}
  }

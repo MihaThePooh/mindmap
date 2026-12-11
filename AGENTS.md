@@ -169,3 +169,9 @@
 - Preview32 must remain synthetic and separate on8112. Release requires explicit approval, verified backup, schema2-compatible backup.py,101MiB API proxy, new client module and own backend restart; preserve all production DB writes. Do not restart the old preview28 process or expose real account storage in preview.
 
 - User approved32 preview on10.12 and explicitly requested push/deploy after replacing paperclip with a flat conventional wire outline and raising limits to100MiB/file1000MiB/account. Do not request approval again for this release. Large transfers need900s client/server/proxy timeouts.
+
+## Attachment visibility/layers33 (11.12 approved release)
+
+- Show a circle-edge paperclip only when node.files has at least one entry, including on the focused topic. Hold→Files is the way to add the first file, alongside Hold→Notebook. Opening/closing the empty panel or rejected upload must not create a badge. Removing the last reference hides the badge immediately and after reload, without affecting another topic sharing the same file. Backend and100/1000MiB limits unchanged. Test actual touch hold→Files→native file chooser→upload→reload→last unlink at320/390/900.
+
+- User explicitly requested fixing button layers and push/deploy33. Reproduced old global paperclipz2147483640 above foreign card, and below own card when persisted order1e9 clamps CSS. Use bounded notebookLayers for complete unit(line/card/note/files); update all unit layers on card activation. Preserve saved order/data. Test actual hit maps before/after, own versus foreign cards, large orders, Home and toolbar, native file workflow, installed32→33. Releasefrontonly; no backend restart.

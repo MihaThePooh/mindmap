@@ -1,6 +1,6 @@
-import {createNoteEditor} from './notebook-editor.js?v=32';
-import {manualPlacements,topicInk} from './model.js?v=32';
-import {treeLayout} from './tree-layout.js?v=32';
+import {createNoteEditor} from './notebook-editor.js?v=33';
+import {manualPlacements,topicInk} from './model.js?v=33';
+import {treeLayout} from './tree-layout.js?v=33';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame,getLayoutHeight}){
@@ -113,6 +113,12 @@ export function defaultNotebook(points,id,bounds,z){
   return{c,score:w*h-penalty*6+(horizontal?50000:0)};
  });return candidates.sort((a,b)=>b.score-a.score)[0].c;
 }
+// Keep rendered layers bounded even when imported persisted orders are very large.
+export function notebookLayers(map){
+ const index=new Map(map.nodes.map((n,i)=>[n.id,i]));
+ const ordered=Object.entries(map.noteCards||{}).sort((a,b)=>(a[1].order||0)-(b[1].order||0)||(index.get(a[0])||0)-(index.get(b[0])||0));
+ return new Map(ordered.map(([id],i)=>[id,(i+1)*4]));
+}
 export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
  const layer=document.querySelector('#notebooks'),records=new Map(),icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>';
  let frame=null,seenMap=null,rank=0,pendingDelete=null;
@@ -123,8 +129,8 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
  function commit(rec){clearTimeout(rec.timer);if(!rec.dirty)return true;const draft=rec.editor.state;rec.node.note=draft.text;if(draft.bold.length)rec.node.noteBold=draft.bold;else delete rec.node.noteBold;if(!save()){return false}rec.dirty=false;rec.badge.classList.toggle('has-note',Boolean(rec.node.note));return true}
  function flush(){let ok=true;for(const rec of records.values())if(!commit(rec))ok=false;return ok}
  function config(id){return own(getMap().noteCards,id)}
- function front(id){const c=config(id),rec=records.get(id);if(!c)return;rank=Math.max(rank,...Object.values(getMap().noteCards||{}).map(v=>v.order||0));if(rank>=999999999){rank=0;for(const item of Object.values(getMap().noteCards||{}).sort((a,b)=>(a.order||0)-(b.order||0)))item.order=++rank;for(const [key,item]of records)layers(item,config(key)?.order||0)}c.order=++rank;if(rec)layers(rec,c.order)}
- function layers(rec,order){rec.svg.style.zIndex=String(order*3);rec.wrap.style.zIndex=String(order*3+1);rec.badge.style.zIndex=String(order*3+2)}
+ function front(id){const c=config(id);if(!c)return;rank=Math.max(rank,...Object.values(getMap().noteCards||{}).map(v=>v.order||0));if(rank>=999999999){rank=0;for(const item of Object.values(getMap().noteCards||{}).sort((a,b)=>(a.order||0)-(b.order||0)))item.order=++rank}c.order=++rank;const levels=notebookLayers(getMap());for(const [key,item]of records)layers(item,levels.get(key)||0);for(const button of layer.querySelectorAll('.attachment-badge'))button.style.zIndex=String((levels.get(button.dataset.filesId)||0)+3)}
+ function layers(rec,base){rec.svg.style.zIndex=String(base);rec.wrap.style.zIndex=String(base+1);rec.badge.style.zIndex=String(base+2)}
  function toggle(id){if(!frame)return;const m=getMap(),p=frame.points.get(id);if(!p)return;const rec=records.get(id);if(rec&&!commit(rec))return;let c=config(id);if(!c){c=defaultNotebook(frame.points,id,frame.bounds,frame.zoom);if(!m.noteCards)m.noteCards=Object.create(null);Object.defineProperty(m.noteCards,id,{value:c,writable:true,enumerable:true,configurable:true})}c.open=!c.open;if(c.open)front(id);save();onChange()}
  function make(n){
   const badge=element('button',undefined,'notebook notebook-badge');badge.type='button';badge.innerHTML=icon;badge.dataset.noteId=n.id;badge.setAttribute('aria-label','Конспект: '+n.title);
@@ -150,10 +156,10 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
  }
  function draw(points,{bounds,zoom,map,busy}){
   if(seenMap!==map){flush();for(const r of records.values()){clearTimeout(r.timer);r.editor.destroy();r.badge.remove();r.wrap.remove();r.svg.remove()}records.clear();seenMap=map;rank=Math.max(0,...Object.values(map.noteCards||{}).map(c=>c.order||0))}
-  frame={points,bounds,zoom};
+  frame={points,bounds,zoom};const levels=notebookLayers(map);
   for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);
    if(!p||p.opacity<.01){rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';continue}
-   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,c.order||0);const open=Boolean(c.open),now=performance.now();if(rec.wasOpen===true&&!open){rec.closingZoom=rec.renderZoom||zoom;rec.closingWidth=rec.renderWidth;rec.closingHeight=rec.renderHeight;rec.closingUntil=now+240}if(open)rec.closingUntil=0;const cardZoom=!open&&now<rec.closingUntil?rec.closingZoom:zoom;rec.renderZoom=cardZoom;const effective={...c};if(getKeyboardNote?.()===n.id){effective.w=Math.min(c.w,(bounds.width-28)/cardZoom);effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/cardZoom))}if(!open&&now<rec.closingUntil){effective.w=rec.closingWidth||effective.w;effective.h=rec.closingHeight||effective.h}rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26;rec.toolbarHeight=rec.head.firstElementChild.offsetHeight}effective.h=Math.max(effective.h,rec.minHeight);rec.renderWidth=effective.w;rec.renderHeight=effective.h;const q=avoidNotebookBadge(p,notebookRect(p,effective,cardZoom),zoom,(rec.toolbarHeight||40)*cardZoom);
+   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,levels.get(n.id)||0);const open=Boolean(c.open),now=performance.now();if(rec.wasOpen===true&&!open){rec.closingZoom=rec.renderZoom||zoom;rec.closingWidth=rec.renderWidth;rec.closingHeight=rec.renderHeight;rec.closingUntil=now+240}if(open)rec.closingUntil=0;const cardZoom=!open&&now<rec.closingUntil?rec.closingZoom:zoom;rec.renderZoom=cardZoom;const effective={...c};if(getKeyboardNote?.()===n.id){effective.w=Math.min(c.w,(bounds.width-28)/cardZoom);effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/cardZoom))}if(!open&&now<rec.closingUntil){effective.w=rec.closingWidth||effective.w;effective.h=rec.closingHeight||effective.h}rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26;rec.toolbarHeight=rec.head.firstElementChild.offsetHeight}effective.h=Math.max(effective.h,rec.minHeight);rec.renderWidth=effective.w;rec.renderHeight=effective.h;const q=avoidNotebookBadge(p,notebookRect(p,effective,cardZoom),zoom,(rec.toolbarHeight||40)*cardZoom);
    rec.badge.hidden=rec.wrap.hidden=false;rec.svg.style.display='';rec.badge.setAttribute('aria-expanded',String(open));rec.badge.title=(open?'Свернуть':'Развернуть')+' конспект';Object.assign(rec.badge.style,{left:q.bx+'px',top:q.by+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:busy?'none':''});
    Object.assign(rec.wrap.style,{left:q.x+'px',top:q.y+'px',width:effective.w+'px',height:effective.h+'px',transform:'scale('+cardZoom+')',opacity:p.opacity,pointerEvents:open&&!busy?'auto':'none'});
    rec.card.style.transformOrigin=((q.bx-q.x)/cardZoom)+'px '+((q.by-q.y)/cardZoom)+'px';if(rec.wasOpen===null&&open)rec.card.getBoundingClientRect();rec.card.dataset.open=String(open);rec.wasOpen=open;rec.card.inert=!open;rec.badge.classList.toggle('has-note',Boolean(n.note));

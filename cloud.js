@@ -1,4 +1,4 @@
-import {validate,fresh,uid} from './model.js?v=32';
+import {validate,fresh,uid} from './model.js?v=33';
 const KEY='mindmaps-preview-v1',META='mindmap.cloud.v1',copy=v=>structuredClone(v),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Concurrent edits never silently overwrite an entire map. Keep both versions.
 export function mergeDocuments(base,local,remote){

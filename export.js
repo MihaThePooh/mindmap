@@ -1,4 +1,4 @@
-import {noteMarkdown} from './notebook-editor.js?v=32';
+import {noteMarkdown} from './notebook-editor.js?v=33';
 // A dependency-free ZIP of UTF-8 Markdown files; JSON remains the exact backup.
 const encoder=new TextEncoder();
 const line=s=>String(s).replace(/[\r\n\t]+/g,' ').replace(/([\\`*_{}\[\]<>#|])/g,'\\$1');
