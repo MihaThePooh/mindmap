@@ -1,4 +1,4 @@
-import {notebookLayers} from './scene.js?v=33';
+import {notebookLayers} from './scene.js?v=34';
 // File bytes live only in the authenticated server database, never in localStorage/SW.
 export function createAttachments({getMap,getAccount,prepare,save,onChange,enabled}){
  const panel=document.querySelector('#files-panel'),list=panel.querySelector('.files-list'),message=panel.querySelector('[role=status]'),input=panel.querySelector('input'),add=panel.querySelector('.files-add'),close=panel.querySelector('.files-close');

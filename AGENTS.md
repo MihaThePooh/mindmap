@@ -175,3 +175,8 @@
 - Show a circle-edge paperclip only when node.files has at least one entry, including on the focused topic. Hold→Files is the way to add the first file, alongside Hold→Notebook. Opening/closing the empty panel or rejected upload must not create a badge. Removing the last reference hides the badge immediately and after reload, without affecting another topic sharing the same file. Backend and100/1000MiB limits unchanged. Test actual touch hold→Files→native file chooser→upload→reload→last unlink at320/390/900.
 
 - User explicitly requested fixing button layers and push/deploy33. Reproduced old global paperclipz2147483640 above foreign card, and below own card when persisted order1e9 clamps CSS. Use bounded notebookLayers for complete unit(line/card/note/files); update all unit layers on card activation. Preserve saved order/data. Test actual hit maps before/after, own versus foreign cards, large orders, Home and toolbar, native file workflow, installed32→33. Releasefrontonly; no backend restart.
+
+## Topic actions34 (15.12 video)
+
+- Hold a topic near the edge. Pan the whole scene first, keeping the menu hidden until the last frame. Check that the menu and topic centers agree and every action is reachable above the bottom tools. The old menu-only clamp displaced the ring by 57px at x=55.
+- Add shows the title and an empty accessible input without a relationship label or example. Verify the new child retains its parent after reload.

@@ -1,19 +1,19 @@
-import {createAttachments} from './attachments.js?v=33';
-import {importHubMaps} from './migration.js?v=33';
+import {createAttachments} from './attachments.js?v=34';
+import {importHubMaps} from './migration.js?v=34';
 await importHubMaps();
-import './install.js?v=33';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=33';
-import {createScene,createNotebooks} from './scene.js?v=33';
-import {attachSwipe} from './swipe-sheet.js?v=33';
-import {createCloud} from './cloud.js?v=33';
-import {markdownZip} from './export.js?v=33';
+import './install.js?v=34';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=34';
+import {createScene,createNotebooks} from './scene.js?v=34';
+import {attachSwipe} from './swipe-sheet.js?v=34';
+import {createCloud} from './cloud.js?v=34';
+import {markdownZip} from './export.js?v=34';
 const previewNamespace=location.pathname==='/preview/mindmaps-files32/'?'mindmap.files32':location.pathname==='/preview/mindmaps-keyboard31/'?'mindmap.keyboard31':location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
 const $=s=>document.querySelector(s),key=previewNamespace?previewNamespace+'.maps':'mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null,uiReady=false;
 const cloudEnabled=location.pathname==='/mindmap/'||Boolean(previewNamespace);
 const statusText={saved:'Сохранено на сервере',syncing:'Синхронизация…',pending:'На устройстве · отправка…',offline:'Без связи · копия на устройстве',auth:'Войди в хаб · копия на устройстве',local:'Сохранено на устройстве',conflict:'Сохранено · есть копия изменений','local-error':'Не сохранено · скачай копию','metadata-error':'Ошибка синхронизации · скачай копию',rejected:'Сервер не принял копию · скачай JSON'};
 const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;data=next;history=[];scene.reset();render()}});
 try{const raw=localStorage.getItem(key);failedRaw=raw;const local=raw?validate(JSON.parse(raw)):null;data=await cloud.start(local)}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию';cloud.stop()}
-export const VERSION=33;$('#version').textContent='Версия '+VERSION;
+export const VERSION=34;$('#version').textContent='Версия '+VERSION;
 let copiedColor=null;
 let keyboardOpen=false,keyboardOwner=null,keyboardShift={x:0,y:0},normalHeight=window.visualViewport?.height||innerHeight,viewportWidth=innerWidth;
 let history=[],zoom=1,pan={x:0,y:0},contextId=null,job=null,contextSerial=0,contextFrame=0,contextClosing=false,contextSource=null;
@@ -34,22 +34,46 @@ function render(animate=false){
 function activateNode(id){if(scene.busy)return;hideContext();toggleBranch(current(),id);if(id===current().focus){save();render(true)}else focus(id,true,false)}
 function bindNode(b,id){
  b.onclick=e=>{if(e.detail===0)activateNode(id)};
- b.oncontextmenu=e=>{e.preventDefault();if(!scene.busy)openContext(id,b)};
+ b.oncontextmenu=e=>{e.preventDefault();if(!scene.busy&&!drag)openContext(id,b)};
 }
 function showNote(id){hideContext();notebooks.toggle(id)}
 function openContext(id,b){
- window.getSelection()?.removeAllRanges();cancelAnimationFrame(contextFrame);contextSerial++;contextClosing=false;contextId=id;contextSource=id;const r=b.getBoundingClientRect(),box=$('#context'),v=window.visualViewport;
- const source={x:r.x+r.width/2,y:r.y+r.height/2},height=v?.height||innerHeight,top=v?.offsetTop||0;
- const x=Math.max(112,Math.min(innerWidth-112,source.x)),y=Math.max(Math.max(top+112,document.querySelector('header').getBoundingClientRect().bottom+112),Math.min(top+height-112,source.y));
+ if(!b||contextId===id)return;
+ window.getSelection()?.removeAllRanges();
+ cancelAnimationFrame(contextFrame);
+ const token=++contextSerial,box=$('#context'),r=b.getBoundingClientRect();
+ contextClosing=false;contextId=id;contextSource=id;box.hidden=true;
+ const bounds=canvas.getBoundingClientRect(),margin=120;
+ const fit=(value,start,size)=>start+Math.max(Math.min(margin,size/2),Math.min(size-margin,value-start));
+ const cx=r.x+r.width/2,cy=r.y+r.height/2;
+ const x=fit(cx,bounds.left,bounds.width);
+ const tools=$('#map-tools').getBoundingClientRect();
+ const bottom=x-100<tools.right?Math.min(bounds.bottom,tools.top):bounds.bottom;
+ const y=fit(cy,bounds.top,bottom-bounds.top);
+ const dx=x-cx,dy=y-cy,initial={...pan},start=performance.now();
+ const duration=Math.hypot(dx,dy)<.5||matchMedia('(prefers-reduced-motion:reduce)').matches?0:180;
+ function move(now){
+  if(token!==contextSerial||contextId!==id)return;
+  const t=duration?Math.min(1,(now-start)/duration):1,k=t*t*(3-2*t);
+  if(dx||dy){
+   pan={x:initial.x+dx*k,y:initial.y+dy*k};
+   render();
+  }
+  if(t<1){contextFrame=requestAnimationFrame(move);return}
+  revealContext(box,x,y);
+ }
+ move(start);
+}
+function revealContext(box,x,y){
  box.hidden=false;box.inert=false;box.style.pointerEvents='';box.style.left=x+'px';box.style.top=y+'px';
  for(const [i,button] of [...box.querySelectorAll('button')].entries()){
   button.style.animation='';button.style.transform='';button.style.opacity='';const angle=-Math.PI/2+i*2*Math.PI/box.querySelectorAll('button').length;button.setAttribute('role','menuitem');
   button.style.setProperty('--action-x',Math.cos(angle)*80+'px');button.style.setProperty('--action-y',Math.sin(angle)*80+'px');
-  button.style.setProperty('--origin-x',source.x-x+'px');button.style.setProperty('--origin-y',source.y-y+'px');button.style.animationDelay=i*30+'ms';
+  button.style.setProperty('--origin-x','0px');button.style.setProperty('--origin-y','0px');button.style.animationDelay=i*30+'ms';
  }
 }
 function hideContext(){
- const box=$('#context');contextId=null;if(box.hidden||contextClosing)return;contextClosing=true;box.inert=true;box.style.pointerEvents='none';const token=++contextSerial,rect=box.getBoundingClientRect(),source=contextSource,items=[...box.querySelectorAll('button')].map(button=>{const style=getComputedStyle(button),matrix=new DOMMatrixReadOnly(style.transform);const item={button,x:matrix.e,y:matrix.f,scale:Math.hypot(matrix.a,matrix.b),opacity:+style.opacity};button.getAnimations().forEach(a=>a.cancel());button.style.animation='none';return item}),start=performance.now(),duration=210;
+ const box=$('#context');contextId=null;if(box.hidden){cancelAnimationFrame(contextFrame);return}if(contextClosing)return;contextClosing=true;box.inert=true;box.style.pointerEvents='none';const token=++contextSerial,rect=box.getBoundingClientRect(),source=contextSource,items=[...box.querySelectorAll('button')].map(button=>{const style=getComputedStyle(button),matrix=new DOMMatrixReadOnly(style.transform);const item={button,x:matrix.e,y:matrix.f,scale:Math.hypot(matrix.a,matrix.b),opacity:+style.opacity};button.getAnimations().forEach(a=>a.cancel());button.style.animation='none';return item}),start=performance.now(),duration=210;
  function frame(now){if(token!==contextSerial)return;const node=document.querySelector('.node[data-id="'+CSS.escape(source)+'"]'),r=node?.getBoundingClientRect(),x=r?r.x+r.width/2-rect.x:0,y=r?r.y+r.height/2-rect.y:0,t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
   for(const item of items){item.button.style.transform='translate('+(item.x+(x-item.x)*ease)+'px,'+(item.y+(y-item.y)*ease)+'px) scale('+(item.scale*(1-.65*ease))+')';item.button.style.opacity=item.opacity*(1-ease)}
   if(t<1)contextFrame=requestAnimationFrame(frame);else{box.hidden=true;contextClosing=false;box.style.pointerEvents=''}
@@ -59,8 +83,8 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context,.node
 for(const b of $('#context').querySelectorAll('button'))b.onclick=()=>{const id=contextId;hideContext();if(b.dataset.action==='reset'){if(loadError)return;resetPlacement(current(),current().focus,id);validate(data);save();render(true)}else if(b.dataset.action==='note')showNote(id);else if(b.dataset.action==='files')attachments.open(id);else if(b.dataset.action!=='cancel')edit(b.dataset.action,id)};
 function edit(action,id){if(loadError){alert('Не удалось прочитать сохранение. Скачай его копию через меню. Изменения заблокированы, чтобы сохранить исходные данные.');return}const m=current(),n=m.nodes.find(v=>v.id===id),fields=$('#fields');job={action,id};fields.replaceChildren();$('#clear-note').hidden=action!=='note';$('#form-error').textContent='';$('#submit').textContent=action==='add'?'Добавить тему':'Сохранить';
  const titles={add:'Новая тема',rename:'Название темы',note:'Конспект темы',color:'Цвет темы',newmap:'Новая карта',mapname:'Название карты'};$('#dialog-title').textContent=titles[action];
- const label=element('label',action==='note'?n.title:action==='add'?'Связь с темой «'+n.title+'»':action==='color'?'Свой цвет':'Название');label.htmlFor='value';fields.append(label);let input;
- input=element(action==='note'?'textarea':'input');input.maxLength=action==='note'?20000:120;input.value=action==='note'?n.note:action==='rename'?n.title:action==='mapname'?m.title:'';if(action!=='note')input.required=true;input.placeholder=action==='add'?'Например, электроды':'';
+ const label=element('label',action==='note'?n.title:action==='color'?'Свой цвет':'Название');label.htmlFor='value';if(action!=='add')fields.append(label);let input;
+ input=element(action==='note'?'textarea':'input');input.maxLength=action==='note'?20000:120;input.value=action==='note'?n.note:action==='rename'?n.title:action==='mapname'?m.title:'';if(action!=='note')input.required=true;if(action==='add')input.setAttribute('aria-label','Название новой темы');
  if(action==='note')input.placeholder='Что это такое, где применяется, важные мысли…';input.id='value';fields.append(input);
  if(action==='color'){
   label.remove();input.type='hidden';input.value=n.color||'#e8f0e8';
@@ -162,7 +186,7 @@ function endPointer(e){
  }else if(done.mode==='tap'&&e.type==='pointerup')activateNode(done.node);
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,endPointer);
-canvas.addEventListener('wheel',e=>{if(e.target.closest('.notebook')&&!e.ctrlKey)return;e.preventDefault();if(scene.busy)return;if(e.ctrlKey){zoomAt(Math.exp(-e.deltaY*.005),{x:e.clientX,y:e.clientY},{x:e.clientX,y:e.clientY});return;}pan={x:pan.x-e.deltaX,y:pan.y-e.deltaY};render()},{passive:false});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy){resize=setTimeout(settle,80);return}render()},80)});uiReady=true;render();
+canvas.addEventListener('wheel',e=>{if(e.target.closest('.notebook')&&!e.ctrlKey)return;e.preventDefault();if(scene.busy)return;hideContext();if(e.ctrlKey){zoomAt(Math.exp(-e.deltaY*.005),{x:e.clientX,y:e.clientY},{x:e.clientX,y:e.clientY});return;}pan={x:pan.x-e.deltaX,y:pan.y-e.deltaY};render()},{passive:false});let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(function settle(){if(scene.busy){resize=setTimeout(settle,80);return}render()},80)});uiReady=true;render();
 
 // Use the same handle-only sheet gesture as the other applications.
 const drawer=$('#drawer');
