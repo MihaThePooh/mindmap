@@ -1,6 +1,6 @@
-import {createNoteEditor} from './notebook-editor.js?v=34';
-import {manualPlacements,topicInk} from './model.js?v=34';
-import {treeLayout} from './tree-layout.js?v=34';
+import {createNoteEditor} from './notebook-editor.js?v=35';
+import {manualPlacements,topicInk} from './model.js?v=35';
+import {treeLayout} from './tree-layout.js?v=35';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame,getLayoutHeight}){
@@ -8,10 +8,11 @@ export function createScene({getMap,bindNode,element,onFrame,getLayoutHeight}){
  const measure=document.createElement('canvas').getContext('2d');
  let mapId=null,view=null,points=new Map(),raf=0,generation=0,busy=false,geometry=null,cameraAnchor=null,dragPreview=null,field={x:0,y:0};
  function reset(){cancelAnimationFrame(raf);generation++;mapId=null;view=null;cameraAnchor=null;dragPreview=null;points.clear();busy=false;canvas.setAttribute('aria-busy','false')}
- function render({animate=false,pan,zoom=1}){
-  const map=getMap();if(map.id!==mapId){reset();mapId=map.id}
+ function render({animate=false,pan,zoom=1,route=null}){
+  const map=route||getMap();if(map.id!==mapId){reset();mapId=map.id}
   cancelAnimationFrame(raf);const token=++generation,bounds=canvas.getBoundingClientRect(),topic=map.nodes.find(n=>n.id===map.focus),top=0,layout=treeLayout(map,bounds.width,getLayoutHeight?.()||bounds.height-top);
-  if(view!==map.focus||!cameraAnchor||geometry?.bounds.width!==bounds.width||geometry?.bounds.height!==bounds.height)cameraAnchor={...layout.anchor};layout.anchor=cameraAnchor;
+  if(!route&&(view!==map.focus||!cameraAnchor||geometry?.bounds.width!==bounds.width||geometry?.bounds.height!==bounds.height))cameraAnchor={...layout.anchor};
+  layout.anchor=route?layout.poses.get(map.focus):cameraAnchor;
   const cx=bounds.width/2,cy=(top+bounds.height)/2,active=layout.size+(bounds.width<360?16:24);
   const target=new Map([...layout.poses].map(([id,p])=>[id,{x:cx+(p.x-layout.anchor.x)*zoom+pan.x,y:cy+(p.y-layout.anchor.y)*zoom+pan.y,d:(id===map.focus?active:layout.size)*zoom,opacity:1}]));
   geometry={bounds,cx,cy,layout,pan:{...pan},zoom};
@@ -53,7 +54,7 @@ export function createScene({getMap,bindNode,element,onFrame,getLayoutHeight}){
   }
   const oldField={...field},nextField={x:cx-layout.anchor.x*zoom+pan.x,y:cy-layout.anchor.y*zoom+pan.y};canvas.style.backgroundSize=24*zoom+'px '+24*zoom+'px';
   function moveField(p){field=p;canvas.style.backgroundPosition=p.x+'px '+p.y+'px'}
-  canvas.dataset.depth=topic.parent===null?'root':'nested';canvas.dataset.phase='idle';view=map.focus;
+  canvas.dataset.depth=topic.parent===null?'root':'nested';canvas.dataset.phase='idle';if(!route)view=map.focus;
   function finish(){moveField(nextField);busy=false;canvas.setAttribute('aria-busy','false');canvas.dataset.phase='idle';for(const [id,{button}]of buttons)if(!target.has(id))button.remove();draw(target)}
   if(!travel){finish();return}
   busy=true;canvas.setAttribute('aria-busy','true');canvas.dataset.phase='travel';const start=performance.now(),duration=420;

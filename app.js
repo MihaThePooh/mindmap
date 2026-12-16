@@ -1,33 +1,38 @@
-import {createAttachments} from './attachments.js?v=34';
-import {importHubMaps} from './migration.js?v=34';
+import {createAttachments} from './attachments.js?v=35';
+import {importHubMaps} from './migration.js?v=35';
 await importHubMaps();
-import './install.js?v=34';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=34';
-import {createScene,createNotebooks} from './scene.js?v=34';
-import {attachSwipe} from './swipe-sheet.js?v=34';
-import {createCloud} from './cloud.js?v=34';
-import {markdownZip} from './export.js?v=34';
+import './install.js?v=35';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=35';
+import {createScene,createNotebooks} from './scene.js?v=35';
+import {attachSwipe} from './swipe-sheet.js?v=35';
+import {createCloud} from './cloud.js?v=35';
+import {markdownZip} from './export.js?v=35';
 const previewNamespace=location.pathname==='/preview/mindmaps-files32/'?'mindmap.files32':location.pathname==='/preview/mindmaps-keyboard31/'?'mindmap.keyboard31':location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
 const $=s=>document.querySelector(s),key=previewNamespace?previewNamespace+'.maps':'mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null,uiReady=false;
 const cloudEnabled=location.pathname==='/mindmap/'||Boolean(previewNamespace);
 const statusText={saved:'Сохранено на сервере',syncing:'Синхронизация…',pending:'На устройстве · отправка…',offline:'Без связи · копия на устройстве',auth:'Войди в хаб · копия на устройстве',local:'Сохранено на устройстве',conflict:'Сохранено · есть копия изменений','local-error':'Не сохранено · скачай копию','metadata-error':'Ошибка синхронизации · скачай копию',rejected:'Сервер не принял копию · скачай JSON'};
-const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;data=next;history=[];scene.reset();render()}});
+const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!searchRoute&&!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;closeSearch();data=next;history=[];scene.reset();render()}});
 try{const raw=localStorage.getItem(key);failedRaw=raw;const local=raw?validate(JSON.parse(raw)):null;data=await cloud.start(local)}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию';cloud.stop()}
-export const VERSION=34;$('#version').textContent='Версия '+VERSION;
+export const VERSION=35;$('#version').textContent='Версия '+VERSION;
 let copiedColor=null;
 let keyboardOpen=false,keyboardOwner=null,keyboardShift={x:0,y:0},normalHeight=window.visualViewport?.height||innerHeight,viewportWidth=innerWidth;
+let searchRoute=null;
 let history=[],zoom=1,pan={x:0,y:0},contextId=null,job=null,contextSerial=0,contextFrame=0,contextClosing=false,contextSource=null;
 const current=()=>data.maps.find(m=>m.id===data.currentMap);
 const notebooks=createNotebooks({getMap:current,element,save,onChange:()=>render(),getKeyboardNote:()=>keyboardOpen&&keyboardOwner?.map===current().id?keyboardOwner.node:null});
 const attachments=createAttachments({getMap:current,getAccount:()=>cloud.metadata?.account,enabled:cloudEnabled,prepare:async()=>{if(!notebooks.flush())throw Error('Не удалось сохранить конспект.');await cloud.sync(true)},save,onChange:()=>render()});
-const scene=createScene({getMap:current,bindNode,element,onFrame:(points,frame)=>{notebooks.draw(points,frame);attachments.draw(points,frame)},getLayoutHeight:()=>keyboardOpen?normalHeight-$('header').offsetHeight:null});
+const scene=createScene({getMap:current,bindNode,element,onFrame:(points,frame)=>{if(!searchRoute){notebooks.draw(points,frame);attachments.draw(points,frame)}},getLayoutHeight:()=>keyboardOpen?normalHeight-$('header').offsetHeight:null});
 
 function save(){if(loadError){status.textContent='Ошибка чтения · скачай копию';return false}return cloud.save(data)}
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function focus(id,remember=true,expand=true){if(scene.busy)return;zoom=1;const m=current();if(!m.nodes.some(n=>n.id===id))return;if(m.focus!==id&&remember)history.push(m.focus);if(expand)m.expanded=[...new Set([...(m.expanded||[]),...path(m,m.focus).map(n=>n.id),...path(m,id).map(n=>n.id)])];m.focus=id;clearKeyboardShift();keyboardOwner=null;pan={x:0,y:0};hideContext();save();render(true)}
 function render(animate=false){
  const m=current(),n=m.nodes.find(v=>v.id===m.focus);
- scene.render({animate,pan,zoom});
+ if(searchRoute){
+  const shift=searchRoute.reading?Math.min(0,68-canvas.clientHeight/2):0;
+  scene.render({animate,pan:{x:0,y:shift},zoom:1,route:searchRoute});
+  if(searchRoute.titleHit)markTitle(searchRoute.titleHit);
+ }else scene.render({animate,pan,zoom});
 
 }
 
@@ -273,3 +278,175 @@ document.addEventListener('pointerdown',event=>{
  const editor=document.activeElement;if(!editor?.matches('.notebook-editor')||event.target.closest('.notebook-card')===editor.closest('.notebook-card'))return;
  editor.blur();if(notebooks.flush())cloud.sync(true);
 },{capture:true});
+
+// Search uses a temporary camera and expansion set. Never save a search frame.
+const searchForm=$('#map-search'),query=$('#query'),reader=$('#search-note'),results=$('#search-results');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let searchToken=0,hits=[],hitIndex=0,hitCount=0;
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,reducedMotion.matches?0:ms));
+
+function leaveRoute(){
+ searchToken++;
+ reader.hidden=true;
+ if(!searchRoute)return;
+ searchRoute=null;
+ canvas.inert=false;
+ delete canvas.dataset.search;
+ render(true);
+}
+function closeSearch(){
+ if(searchForm.hidden)return;
+ leaveRoute();
+ searchForm.hidden=true;
+ $('#search-open').hidden=false;
+ $('#search-open').setAttribute('aria-expanded','false');
+ query.value='';
+ hits=[];
+ results.hidden=true;
+}
+$('#search-open').onclick=()=>{
+ if(drag||pinching||!notebooks.flush())return;
+ hideContext();
+ setMapTools(false);
+ $('#search-open').hidden=true;
+ $('#search-open').setAttribute('aria-expanded','true');
+ searchForm.hidden=false;
+ query.focus({preventScroll:true});
+};
+$('#search-close').onclick=()=>{closeSearch();$('#search-open').focus({preventScroll:true})};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!searchForm.hidden){e.preventDefault();closeSearch()}
+});
+document.addEventListener('pointerdown',e=>{
+ if(!searchForm.hidden&&e.target.closest('header'))closeSearch();
+},true);
+query.oninput=()=>{leaveRoute();results.hidden=true;hits=[]};
+searchForm.onsubmit=e=>{
+ e.preventDefault();
+ const term=query.value.trim();
+ if(!term||!notebooks.flush())return;
+ query.blur();
+ hits=[];
+ hitCount=0;
+ // Escape all metacharacters, including brackets, for literal Unicode matching.
+ const pattern=new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'giu');
+ for(const node of current().nodes){
+  for(const field of ['title','note']){
+   // Store offsets by field so single-letter queries on large maps stay compact.
+   const offsets=[];
+   for(const match of node[field].matchAll(pattern))offsets.push(match.index);
+   if(offsets.length){
+    hits.push({node,field,base:hitCount,offsets,length:term.length});
+    hitCount+=offsets.length;
+   }
+  }
+ }
+ results.hidden=false;
+ $('#search-prev').disabled=$('#search-next').disabled=hitCount<2;
+ if(!hits.length){leaveRoute();results.querySelector('output').textContent='Ничего не найдено';return}
+ visitHit(0,true);
+};
+$('#search-prev').onclick=()=>visitHit((hitIndex+hitCount-1)%hitCount);
+$('#search-next').onclick=()=>visitHit((hitIndex+1)%hitCount);
+
+function markTitle(hit){
+ let offset=0;
+ for(const row of document.querySelectorAll('.node.active .title-row')){
+  const text=row.textContent,start=hit.node.title.indexOf(text,offset);
+  if(start<0)continue;
+  offset=start+text.length;
+  const a=Math.max(0,hit.start-start),b=Math.min(text.length,hit.end-start);
+  if(b>a)row.replaceChildren(text.slice(0,a),element('mark',text.slice(a,b)),text.slice(b));
+ }
+}
+function layoutReader(){
+ if(reader.hidden)return;
+ const bottom=searchForm.getBoundingClientRect().top-10;
+ const top=Math.max(canvas.getBoundingClientRect().top+4,Math.min(bottom-152,canvas.getBoundingClientRect().top+140));
+ reader.style.setProperty('--reader-top',top+'px');
+ reader.style.setProperty('--reader-height',Math.max(60,bottom-top)+'px');
+}
+new ResizeObserver(layoutReader).observe(canvas);
+function readHit({node,start,end}){
+ reader.classList.remove('pulse');
+ reader.querySelector('strong').textContent=node.title;
+ const body=reader.querySelector('div'),mark=element('mark');
+ const bold=node.noteBold||[];
+ const points=[...new Set([0,start,end,node.note.length,...bold.flat()])].sort((a,b)=>a-b);
+ body.replaceChildren();
+ let run=0;
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],text=node.note.slice(a,points[i]);
+  while(run<bold.length&&bold[run][1]<=a)run++;
+  if(a===start)body.append(mark);
+  const target=a>=start&&a<end?mark:body;
+  target.append(bold[run]?.[0]<=a?element('strong',text):text);
+ }
+ reader.hidden=false;
+ layoutReader();
+ return {body,mark};
+}
+async function visitHit(index,restart=false){
+ const group=hits.find(g=>index<g.base+g.offsets.length);
+ if(!group)return;
+ const token=++searchToken,map=current(),offset=group.offsets[index-group.base];
+ const hit={node:group.node,field:group.field,start:offset,end:offset+group.length};
+ const active=()=>token===searchToken&&map===current();
+ query.blur();
+ hitIndex=index;
+ results.querySelector('output').textContent=(index+1)+' из '+hitCount;
+ const sameNote=!restart&&!reader.hidden&&searchRoute?.focus===hit.node.id;
+ if(!sameNote)reader.hidden=true;
+ // Let the Android keyboard finish resizing the visible area before travelling.
+ const until=performance.now()+600;
+ while(active()&&keyboardOpen&&performance.now()<until)await nextFrame();
+ if(!active())return;
+ if(restart||!searchRoute){
+  searchRoute={...map,focus:map.root,expanded:[map.root]};
+  canvas.dataset.search='true';
+  canvas.inert=true;
+ }
+ const route=searchRoute;
+ if(!sameNote){
+  route.titleHit=null;
+  route.reading=false;
+  const target=path(map,hit.node.id).map(n=>n.id);
+  if(target[0]!==map.root)target.unshift(map.root);
+  const from=path(map,route.focus).map(n=>n.id);
+  if(from[0]!==map.root)from.unshift(map.root);
+  let split=0;
+  while(split<from.length&&from[split]===target[split])split++;
+  const steps=restart?target:[...from.slice(split-1,-1).reverse(),...target.slice(split)];
+  if(!steps.length)steps.push(hit.node.id);
+  for(const id of steps){
+   if(!active())return;
+   route.focus=id;
+   if(!route.expanded.includes(id))route.expanded.push(id);
+   render(true);
+   while(active()&&scene.busy)await nextFrame();
+   await pause(95);
+  }
+  if(!active())return;
+  if(hit.field==='title'){route.titleHit=hit;markTitle(hit);return}
+  route.reading=true;
+  render(true);
+  while(active()&&scene.busy)await nextFrame();
+  if(!active())return;
+ }
+ const lastScroll=reader.querySelector('div').scrollTop;
+ const {body,mark}=readHit(hit);
+ if(sameNote)body.scrollTop=lastScroll;
+ if(!sameNote){body.scrollTop=0;await pause(260)}
+ if(!active())return;
+ const y=mark.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;
+ const initial=body.scrollTop,goal=Math.max(0,Math.min(body.scrollHeight-body.clientHeight,y-body.clientHeight/2+12));
+ const start=performance.now();
+ while(active()){
+  const t=reducedMotion.matches?1:Math.min(1,(performance.now()-start)/420);
+  body.scrollTop=initial+(goal-initial)*t*t*(3-2*t);
+  if(t===1)break;
+  await nextFrame();
+ }
+ if(active())reader.classList.add('pulse');
+}

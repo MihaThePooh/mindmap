@@ -180,3 +180,7 @@
 
 - Hold a topic near the edge. Pan the whole scene first, keeping the menu hidden until the last frame. Check that the menu and topic centers agree and every action is reachable above the bottom tools. The old menu-only clamp displaced the ring by 57px at x=55.
 - Add shows the title and an empty accessible input without a relationship label or example. Verify the new child retains its parent after reload.
+
+## Current map search35
+- Search literal text in titles and notes of the selected map, including closed branches. Travel through the root and ancestors, then reveal, scroll and pulse the exact occurrence. Keep saved expansion, camera, note geometry and formatting untouched.
+- Check multiple hits across bold runs and lines, symbols, duplicate text on another map, rapid navigation/cancel, keyboard and cached offline upgrades.
