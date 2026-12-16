@@ -1,19 +1,19 @@
-import {createAttachments} from './attachments.js?v=36';
-import {importHubMaps} from './migration.js?v=36';
+import {createAttachments} from './attachments.js?v=37';
+import {importHubMaps} from './migration.js?v=37';
 await importHubMaps();
-import './install.js?v=36';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=36';
-import {createScene,createNotebooks} from './scene.js?v=36';
-import {attachSwipe} from './swipe-sheet.js?v=36';
-import {createCloud} from './cloud.js?v=36';
-import {markdownZip} from './export.js?v=36';
+import './install.js?v=37';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=37';
+import {createScene,createNotebooks} from './scene.js?v=37';
+import {attachSwipe} from './swipe-sheet.js?v=37';
+import {createCloud} from './cloud.js?v=37';
+import {markdownZip} from './export.js?v=37';
 const previewNamespace=location.pathname==='/preview/mindmaps-files32/'?'mindmap.files32':location.pathname==='/preview/mindmaps-keyboard31/'?'mindmap.keyboard31':location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
 const $=s=>document.querySelector(s),key=previewNamespace?previewNamespace+'.maps':'mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null,uiReady=false;
 const cloudEnabled=location.pathname==='/mindmap/'||Boolean(previewNamespace);
 const statusText={saved:'Сохранено на сервере',syncing:'Синхронизация…',pending:'На устройстве · отправка…',offline:'Без связи · копия на устройстве',auth:'Войди в хаб · копия на устройстве',local:'Сохранено на устройстве',conflict:'Сохранено · есть копия изменений','local-error':'Не сохранено · скачай копию','metadata-error':'Ошибка синхронизации · скачай копию',rejected:'Сервер не принял копию · скачай JSON'};
 const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!searchRoute&&!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;closeSearch(false);data=next;history=[];scene.reset();render()}});
 try{const raw=localStorage.getItem(key);failedRaw=raw;const local=raw?validate(JSON.parse(raw)):null;data=await cloud.start(local)}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию';cloud.stop()}
-export const VERSION=36;$('#version').textContent='Версия '+VERSION;
+export const VERSION=37;$('#version').textContent='Версия '+VERSION;
 let copiedColor=null;
 let keyboardOpen=false,keyboardOwner=null,keyboardShift={x:0,y:0},normalHeight=window.visualViewport?.height||innerHeight,viewportWidth=innerWidth;
 let searchRoute=null;

@@ -1,6 +1,6 @@
-import {createNoteEditor} from './notebook-editor.js?v=36';
-import {manualPlacements,topicInk} from './model.js?v=36';
-import {treeLayout} from './tree-layout.js?v=36';
+import {createNoteEditor} from './notebook-editor.js?v=37';
+import {manualPlacements,topicInk} from './model.js?v=37';
+import {treeLayout} from './tree-layout.js?v=37';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame,getLayoutHeight}){
@@ -149,6 +149,9 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
   }
  }
  function toggle(id){if(!frame)return;const m=getMap(),p=frame.points.get(id);if(!p)return;const rec=records.get(id);if(rec&&!commit(rec))return;let c=config(id);if(!c){c=defaultNotebook(frame.points,id,frame.bounds,frame.zoom);if(!m.noteCards)m.noteCards=Object.create(null);Object.defineProperty(m.noteCards,id,{value:c,writable:true,enumerable:true,configurable:true})}c.open=!c.open;if(c.open)front(id);save();onChange()}
+ let closeSize=null;
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('.note-size'))closeSize?.()},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSize?.()});
  function make(n){
   const badge=element('button',undefined,'notebook notebook-badge');badge.type='button';badge.innerHTML=icon;badge.dataset.noteId=n.id;badge.setAttribute('aria-label','Конспект: '+n.title);
   const wrap=element('div',undefined,'notebook notebook-wrap'),card=element('section',undefined,'notebook-card'),head=element('div',undefined,'notebook-head'),title=element('strong',n.title),tools=element('div',undefined,'notebook-tools'),move=element('button',undefined,'notebook-move'),remove=element('button',undefined,'notebook-delete');
@@ -158,7 +161,31 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
   const actions=element('div',undefined,'notebook-actions'),clear=element('button','Очистить'),resize=element('button',undefined,'notebook-resize');for(const b of [clear,resize])b.type='button';resize.setAttribute('aria-label','Изменить размер конспекта');resize.title='Изменить размер';resize.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14v5h5M14 5h5v5M5 19L19 5"/></svg>';actions.append(clear);tools.append(resize);card.append(head,text,actions);wrap.append(card);
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path');svg.classList.add('notebook-line');svg.setAttribute('aria-hidden','true');svg.append(line);layer.append(svg,wrap,badge);
   const rec={node:n,badge,wrap,card,title,text,line,svg,head,actions,dirty:false,timer:null,wasOpen:null};
-  badge.onclick=()=>toggle(n.id);wrap.onpointerdown=()=>{front(n.id);save()};remove.onclick=()=>{pendingDelete={map:getMap(),node:n,id:n.id};document.querySelector('#notebook-delete-title').textContent='Удалить конспект темы «'+n.title+'»?';document.querySelector('#notebook-delete-error').textContent='';deletion.showModal()};rec.editor=createNoteEditor(text,{text:n.note,bold:n.noteBold||[],onChange:()=>{rec.dirty=true;clearTimeout(rec.timer);rec.timer=setTimeout(()=>commit(rec),350)},onSelection:active=>bold.setAttribute('aria-pressed',String(active))});bold.onpointerdown=e=>{e.preventDefault()};bold.onclick=()=>rec.editor.bold();text.onblur=()=>commit(rec);clear.onclick=()=>{rec.editor.clear();commit(rec);text.focus({preventScroll:true})};
+  const group=element('div',undefined,'note-size'),menu=element('div',undefined,'size-menu');
+  function button(label,value){
+   const b=element('button',value);b.type='button';b.title=label;b.setAttribute('aria-label',label);
+   b.onpointerdown=e=>e.preventDefault();
+   return b;
+  }
+  const font=button('Размер шрифта','Аа'),less=button('Уменьшить шрифт','−'),more=button('Увеличить шрифт','+'),value=element('output');
+  const fold=button('Свернуть конспект','');fold.innerHTML=icon;fold.className='notebook-fold';
+  menu.append(less,value,more);group.append(font,menu);bold.after(group);tools.append(fold);
+  function hide(){menu.hidden=true;font.setAttribute('aria-expanded','false');if(closeSize===hide)closeSize=null}
+  hide();
+  function showSize(size){
+   value.textContent=size;less.disabled=size<=12;more.disabled=size>=32;
+  }
+  font.onclick=()=>{
+   const opening=menu.hidden;closeSize?.();if(!opening)return;
+   showSize(parseInt(getComputedStyle(text).fontSize,10));
+   menu.hidden=false;font.setAttribute('aria-expanded','true');closeSize=hide;
+  };
+  for(const [b,step] of [[less,-1],[more,1]])b.onclick=()=>{
+   const size=Number(value.textContent)+step;
+   config(n.id).fontSize=size;text.style.fontSize=size+'px';showSize(size);save();
+  };
+  rec.hideSize=hide;
+  fold.onclick=badge.onclick=()=>{hide();toggle(n.id)};wrap.onpointerdown=()=>{front(n.id);save()};remove.onclick=()=>{pendingDelete={map:getMap(),node:n,id:n.id};document.querySelector('#notebook-delete-title').textContent='Удалить конспект темы «'+n.title+'»?';document.querySelector('#notebook-delete-error').textContent='';deletion.showModal()};rec.editor=createNoteEditor(text,{text:n.note,bold:n.noteBold||[],onChange:()=>{rec.dirty=true;clearTimeout(rec.timer);rec.timer=setTimeout(()=>commit(rec),350)},onSelection:active=>bold.setAttribute('aria-pressed',String(active))});bold.onpointerdown=e=>{e.preventDefault()};bold.onclick=()=>rec.editor.bold();text.onblur=()=>commit(rec);clear.onclick=()=>{rec.editor.clear();commit(rec);text.focus({preventScroll:true})};
   let moving=null;
   move.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();adoptPlacement(n.id);const c=config(n.id);moving={x:e.clientX,y:e.clientY,dx:c.dx||0,dy:c.dy||0,active:false,timer:null};moving.timer=setTimeout(()=>{if(moving){moving.active=true;move.classList.add('moving')}},350);move.setPointerCapture(e.pointerId)};
   move.onpointermove=e=>{if(!moving?.active)return;const c=config(n.id);c.dx=Math.max(-100000,Math.min(100000,moving.dx+(e.clientX-moving.x)/frame.zoom));c.dy=Math.max(-100000,Math.min(100000,moving.dy+(e.clientY-moving.y)/frame.zoom));onChange()};
@@ -185,6 +212,9 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
     continue
    }
    c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,levels.get(n.id)||0);const open=Boolean(c.open),now=performance.now();if(rec.wasOpen===true&&!open){rec.closingZoom=rec.renderZoom||zoom;rec.closingWidth=rec.renderWidth;rec.closingHeight=rec.renderHeight;rec.closingUntil=now+240}if(open)rec.closingUntil=0;const cardZoom=!open&&now<rec.closingUntil?rec.closingZoom:zoom;rec.renderZoom=cardZoom;const found=landed?.map===map&&landed.id===n.id;
+   if(!open)rec.hideSize();
+   const size=c.fontSize;
+   rec.text.style.fontSize=Number.isInteger(size)&&size>=12&&size<=32?size+'px':'';
    if(found&&!open)landed=null;
    rec.wrap.classList.toggle('search-landed',Boolean(found&&open));
    const effective={...c,...(found&&open?landed.box:{})};if(getKeyboardNote?.()===n.id){effective.w=Math.min(c.w,(bounds.width-28)/cardZoom);effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/cardZoom))}if(!open&&now<rec.closingUntil){effective.w=rec.closingWidth||effective.w;effective.h=rec.closingHeight||effective.h}rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26;rec.toolbarHeight=rec.head.firstElementChild.offsetHeight}effective.h=Math.max(effective.h,rec.minHeight);rec.renderWidth=effective.w;rec.renderHeight=effective.h;const q=avoidNotebookBadge(p,notebookRect(p,effective,cardZoom),zoom,(rec.toolbarHeight||40)*cardZoom);

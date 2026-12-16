@@ -249,3 +249,13 @@ body:has(#map-search:not([hidden])) .canvas-tools,#canvas[data-search] #notebook
 @keyframes open-result{from{opacity:0;transform:translateX(-50%) scale(.45)}}
 @keyframes search-flash{50%{background:#ffad32;box-shadow:0 0 0 3px #ffad3255}}
 @media(prefers-reduced-motion:reduce){#search-note:not([hidden]),#search-note.pulse mark,.node-title mark{animation:none}}
+
+.notebook-tools .notebook-bold{margin-right:0}
+.note-size{margin-right:auto;flex-shrink:0}
+.note-size>button{font:600 16px Georgia,serif;color:#426b58}
+.note-size>button[aria-expanded=true]{background:#e8eee8}
+.size-menu:not([hidden]){position:absolute;z-index:3;top:42px;left:8px;display:flex;align-items:center;padding:4px;background:#fcfdf9;border:1px solid #aec5b6;border-radius:12px;box-shadow:0 4px 14px #203b2824}
+.size-menu button{width:40px;height:38px;background:#edf3ee;font:22px/1 system-ui;color:#31644e}
+.size-menu button:disabled{opacity:.4}
+.size-menu output{width:48px;text-align:center;font:600 17px system-ui;font-variant-numeric:tabular-nums}
+.notebook-tools>button{min-width:0;padding:3px}
