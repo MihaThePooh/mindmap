@@ -18,6 +18,16 @@ export function createNoteEditor(el,{text='',bold=[],onChange=()=>{},onSelection
   function index(node,offset){const p=positions.get(node);return p?.text?p.start+offset:p?.bounds?.[Math.min(offset,p.bounds.length-1)]??0}
   const x=index(s.anchorNode,s.anchorOffset),y=index(s.focusNode,s.focusOffset);return bookmark={a:Math.min(x,y),b:Math.max(x,y)};
  }
+ function textRange(a,b){
+  read();
+  const range=new Range();
+  let started=false;
+  for(const [node,p] of positions){
+   if(!p.text||p.start+node.length<=a)continue;
+   if(!started){range.setStart(node,Math.max(0,a-p.start));started=true}
+   if(p.start+node.length>=b){range.setEnd(node,b-p.start);return range}
+  }
+ }
  function caret(at){read();let target=null;for(const [node,p] of positions){if(p.text&&at>=p.start&&at<=p.start+node.length){target=[node,at-p.start];break}}
   if(!target){const lines=[...el.children];let start=0;for(const line of lines){const len=line.textContent.length;if(at<=start+len){target=[line,0];break}start+=len+1}target||=[el.lastChild||el,0]}
   const range=document.createRange();range.setStart(...target);range.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(range);bookmark={a:at,b:at};
@@ -53,5 +63,5 @@ export function createNoteEditor(el,{text='',bold=[],onChange=()=>{},onSelection
  const selectionChanged=()=>{if(document.activeElement===el){const {a,b}=selection();onSelection(covered(state.bold,a,b,state.text))}};document.addEventListener('selectionchange',selectionChanged);
  function boldSelection(){const {a,b}=selection();if(a===b)return false;el.focus({preventScroll:true});apply(toggleBold(state,a,b),b);return true}
  render();Object.defineProperty(el,'value',{get:()=>read().text,set:value=>{state={text:String(value),bold:[]};render()}});
- return{get state(){return structuredClone(state)},bold: boldSelection,clear(){apply({text:'',bold:[]},0)},destroy(){document.removeEventListener('selectionchange',selectionChanged)},undo};
+ return{textRange,get state(){return structuredClone(state)},bold: boldSelection,clear(){apply({text:'',bold:[]},0)},destroy(){document.removeEventListener('selectionchange',selectionChanged)},undo};
 }

@@ -1,6 +1,6 @@
-import {createNoteEditor} from './notebook-editor.js?v=35';
-import {manualPlacements,topicInk} from './model.js?v=35';
-import {treeLayout} from './tree-layout.js?v=35';
+import {createNoteEditor} from './notebook-editor.js?v=36';
+import {manualPlacements,topicInk} from './model.js?v=36';
+import {treeLayout} from './tree-layout.js?v=36';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame,getLayoutHeight}){
@@ -132,6 +132,22 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
  function config(id){return own(getMap().noteCards,id)}
  function front(id){const c=config(id);if(!c)return;rank=Math.max(rank,...Object.values(getMap().noteCards||{}).map(v=>v.order||0));if(rank>=999999999){rank=0;for(const item of Object.values(getMap().noteCards||{}).sort((a,b)=>(a.order||0)-(b.order||0)))item.order=++rank}c.order=++rank;const levels=notebookLayers(getMap());for(const [key,item]of records)layers(item,levels.get(key)||0);for(const button of layer.querySelectorAll('.attachment-badge'))button.style.zIndex=String((levels.get(button.dataset.filesId)||0)+3)}
  function layers(rec,base){rec.svg.style.zIndex=String(base);rec.wrap.style.zIndex=String(base+1);rec.badge.style.zIndex=String(base+2)}
+ // Search placement is temporary. Keep the saved dimensions until an explicit move or resize.
+ let landed=null;
+ function land(id,box){
+  const m=getMap();
+  if(!m.noteCards)m.noteCards=Object.create(null);
+  if(!config(id))Object.defineProperty(m.noteCards,id,{value:{...box},writable:true,enumerable:true,configurable:true});
+  config(id).open=true;
+  landed={map:m,id,box};
+  front(id);
+ }
+ function adoptPlacement(id){
+  if(landed?.map===getMap()&&landed.id===id){
+   Object.assign(config(id),landed.box);
+   landed=null;
+  }
+ }
  function toggle(id){if(!frame)return;const m=getMap(),p=frame.points.get(id);if(!p)return;const rec=records.get(id);if(rec&&!commit(rec))return;let c=config(id);if(!c){c=defaultNotebook(frame.points,id,frame.bounds,frame.zoom);if(!m.noteCards)m.noteCards=Object.create(null);Object.defineProperty(m.noteCards,id,{value:c,writable:true,enumerable:true,configurable:true})}c.open=!c.open;if(c.open)front(id);save();onChange()}
  function make(n){
   const badge=element('button',undefined,'notebook notebook-badge');badge.type='button';badge.innerHTML=icon;badge.dataset.noteId=n.id;badge.setAttribute('aria-label','Конспект: '+n.title);
@@ -144,23 +160,34 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
   const rec={node:n,badge,wrap,card,title,text,line,svg,head,actions,dirty:false,timer:null,wasOpen:null};
   badge.onclick=()=>toggle(n.id);wrap.onpointerdown=()=>{front(n.id);save()};remove.onclick=()=>{pendingDelete={map:getMap(),node:n,id:n.id};document.querySelector('#notebook-delete-title').textContent='Удалить конспект темы «'+n.title+'»?';document.querySelector('#notebook-delete-error').textContent='';deletion.showModal()};rec.editor=createNoteEditor(text,{text:n.note,bold:n.noteBold||[],onChange:()=>{rec.dirty=true;clearTimeout(rec.timer);rec.timer=setTimeout(()=>commit(rec),350)},onSelection:active=>bold.setAttribute('aria-pressed',String(active))});bold.onpointerdown=e=>{e.preventDefault()};bold.onclick=()=>rec.editor.bold();text.onblur=()=>commit(rec);clear.onclick=()=>{rec.editor.clear();commit(rec);text.focus({preventScroll:true})};
   let moving=null;
-  move.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const c=config(n.id);moving={x:e.clientX,y:e.clientY,dx:c.dx||0,dy:c.dy||0,active:false,timer:null};moving.timer=setTimeout(()=>{if(moving){moving.active=true;move.classList.add('moving')}},350);move.setPointerCapture(e.pointerId)};
+  move.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();adoptPlacement(n.id);const c=config(n.id);moving={x:e.clientX,y:e.clientY,dx:c.dx||0,dy:c.dy||0,active:false,timer:null};moving.timer=setTimeout(()=>{if(moving){moving.active=true;move.classList.add('moving')}},350);move.setPointerCapture(e.pointerId)};
   move.onpointermove=e=>{if(!moving?.active)return;const c=config(n.id);c.dx=Math.max(-100000,Math.min(100000,moving.dx+(e.clientX-moving.x)/frame.zoom));c.dy=Math.max(-100000,Math.min(100000,moving.dy+(e.clientY-moving.y)/frame.zoom));onChange()};
   function endMove(cancel){if(!moving)return;clearTimeout(moving.timer);if(cancel){const c=config(n.id);c.dx=moving.dx;c.dy=moving.dy;onChange()}else if(moving.active)save();moving=null;move.classList.remove('moving')}
   move.onpointerup=()=>endMove(false);move.onpointercancel=()=>endMove(true);move.onlostpointercapture=()=>endMove(true);
-  move.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);c.dx=Math.max(-100000,Math.min(100000,(c.dx||0)+(e.key==='ArrowRight'?16:e.key==='ArrowLeft'?-16:0)));c.dy=Math.max(-100000,Math.min(100000,(c.dy||0)+(e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0)));save();onChange()};
+  move.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();adoptPlacement(n.id);const c=config(n.id);c.dx=Math.max(-100000,Math.min(100000,(c.dx||0)+(e.key==='ArrowRight'?16:e.key==='ArrowLeft'?-16:0)));c.dy=Math.max(-100000,Math.min(100000,(c.dy||0)+(e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0)));save();onChange()};
   let sizing=null;
-  resize.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const c=config(n.id);sizing={x:e.clientX,y:e.clientY,start:{...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},original:{w:c.w,h:c.h,dx:c.dx||0,dy:c.dy||0}};resize.setPointerCapture(e.pointerId)};
+  resize.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();adoptPlacement(n.id);const c=config(n.id);sizing={x:e.clientX,y:e.clientY,start:{...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},original:{w:c.w,h:c.h,dx:c.dx||0,dy:c.dy||0}};resize.setPointerCapture(e.pointerId)};
   resize.onpointermove=e=>{if(!sizing)return;const c=config(n.id);Object.assign(c,resizeNotebook(sizing.start,(e.clientX-sizing.x)/frame.zoom,(e.clientY-sizing.y)/frame.zoom));onChange()};
   resize.onpointerup=()=>{if(sizing){sizing=null;save()}};resize.onpointercancel=()=>{if(sizing){Object.assign(config(n.id),sizing.original);sizing=null;onChange()}};
-  resize.onlostpointercapture=resize.onpointercancel;resize.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const c=config(n.id);Object.assign(c,resizeNotebook({...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},e.key==='ArrowLeft'?-16:e.key==='ArrowRight'?16:0,e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0));save();onChange()};rec.cancelGestures=()=>{endMove(true);resize.onpointercancel()};return rec;
+  resize.onlostpointercapture=resize.onpointercancel;resize.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();adoptPlacement(n.id);const c=config(n.id);Object.assign(c,resizeNotebook({...c,w:parseFloat(rec.wrap.style.width),h:parseFloat(rec.wrap.style.height)},e.key==='ArrowLeft'?-16:e.key==='ArrowRight'?16:0,e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0));save();onChange()};rec.cancelGestures=()=>{endMove(true);resize.onpointercancel()};return rec;
  }
  function draw(points,{bounds,zoom,map,busy}){
-  if(seenMap!==map){flush();for(const r of records.values()){clearTimeout(r.timer);r.editor.destroy();r.badge.remove();r.wrap.remove();r.svg.remove()}records.clear();seenMap=map;rank=Math.max(0,...Object.values(map.noteCards||{}).map(c=>c.order||0))}
+  if(seenMap!==map){landed=null;flush();for(const r of records.values()){clearTimeout(r.timer);r.editor.destroy();r.badge.remove();r.wrap.remove();r.svg.remove()}records.clear();seenMap=map;rank=Math.max(0,...Object.values(map.noteCards||{}).map(c=>c.order||0))}
   frame={points,bounds,zoom};const levels=notebookLayers(map);
   for(const n of map.nodes){let c=config(n.id);if(!n.note&&!c&&!records.has(n.id))continue;let rec=records.get(n.id);if(!rec){rec=make(n);records.set(n.id,rec)}const p=points.get(n.id);rec.node=n;rec.title.textContent=n.title;rec.text.setAttribute('aria-label','Конспект: '+n.title);rec.badge.setAttribute('aria-label','Конспект: '+n.title);
-   if(!p||p.opacity<.01){rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';continue}
-   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,levels.get(n.id)||0);const open=Boolean(c.open),now=performance.now();if(rec.wasOpen===true&&!open){rec.closingZoom=rec.renderZoom||zoom;rec.closingWidth=rec.renderWidth;rec.closingHeight=rec.renderHeight;rec.closingUntil=now+240}if(open)rec.closingUntil=0;const cardZoom=!open&&now<rec.closingUntil?rec.closingZoom:zoom;rec.renderZoom=cardZoom;const effective={...c};if(getKeyboardNote?.()===n.id){effective.w=Math.min(c.w,(bounds.width-28)/cardZoom);effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/cardZoom))}if(!open&&now<rec.closingUntil){effective.w=rec.closingWidth||effective.w;effective.h=rec.closingHeight||effective.h}rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26;rec.toolbarHeight=rec.head.firstElementChild.offsetHeight}effective.h=Math.max(effective.h,rec.minHeight);rec.renderWidth=effective.w;rec.renderHeight=effective.h;const q=avoidNotebookBadge(p,notebookRect(p,effective,cardZoom),zoom,(rec.toolbarHeight||40)*cardZoom);
+   if(!p||p.opacity<.01){
+    rec.badge.hidden=rec.wrap.hidden=true;rec.svg.style.display='none';
+    if(!c?.open){
+     if(landed?.id===n.id)landed=null;
+     rec.card.dataset.open='false';rec.wasOpen=false;rec.card.inert=true;
+     rec.wrap.classList.remove('search-landed');
+    }
+    continue
+   }
+   c=c||defaultNotebook(points,n.id,bounds,zoom);layers(rec,levels.get(n.id)||0);const open=Boolean(c.open),now=performance.now();if(rec.wasOpen===true&&!open){rec.closingZoom=rec.renderZoom||zoom;rec.closingWidth=rec.renderWidth;rec.closingHeight=rec.renderHeight;rec.closingUntil=now+240}if(open)rec.closingUntil=0;const cardZoom=!open&&now<rec.closingUntil?rec.closingZoom:zoom;rec.renderZoom=cardZoom;const found=landed?.map===map&&landed.id===n.id;
+   if(found&&!open)landed=null;
+   rec.wrap.classList.toggle('search-landed',Boolean(found&&open));
+   const effective={...c,...(found&&open?landed.box:{})};if(getKeyboardNote?.()===n.id){effective.w=Math.min(c.w,(bounds.width-28)/cardZoom);effective.h=Math.min(c.h,Math.max(120,((window.visualViewport?.height||innerHeight)-100)/cardZoom))}if(!open&&now<rec.closingUntil){effective.w=rec.closingWidth||effective.w;effective.h=rec.closingHeight||effective.h}rec.wrap.style.width=effective.w+'px';const metricsKey=effective.w+'|'+n.title;if(rec.metricsKey!==metricsKey){rec.metricsKey=metricsKey;rec.minHeight=rec.head.offsetHeight+rec.actions.offsetHeight+26;rec.toolbarHeight=rec.head.firstElementChild.offsetHeight}effective.h=Math.max(effective.h,rec.minHeight);rec.renderWidth=effective.w;rec.renderHeight=effective.h;const q=avoidNotebookBadge(p,notebookRect(p,effective,cardZoom),zoom,(rec.toolbarHeight||40)*cardZoom);
    rec.badge.hidden=rec.wrap.hidden=false;rec.svg.style.display='';rec.badge.setAttribute('aria-expanded',String(open));rec.badge.title=(open?'Свернуть':'Развернуть')+' конспект';Object.assign(rec.badge.style,{left:q.bx+'px',top:q.by+'px',transform:'translate(-50%,-50%) scale('+zoom+')',opacity:p.opacity,pointerEvents:busy?'none':''});
    Object.assign(rec.wrap.style,{left:q.x+'px',top:q.y+'px',width:effective.w+'px',height:effective.h+'px',transform:'scale('+cardZoom+')',opacity:p.opacity,pointerEvents:open&&!busy?'auto':'none'});
    rec.card.style.transformOrigin=((q.bx-q.x)/cardZoom)+'px '+((q.by-q.y)/cardZoom)+'px';if(rec.wasOpen===null&&open)rec.card.getBoundingClientRect();rec.card.dataset.open=String(open);rec.wasOpen=open;rec.card.inert=!open;rec.badge.classList.toggle('has-note',Boolean(n.note));
@@ -168,7 +195,7 @@ export function createNotebooks({getMap,element,save,onChange,getKeyboardNote}){
 
   }
  }
- window.addEventListener('pagehide',flush);return{draw,toggle,flush,cancelGestures(){for(const rec of records.values())rec.cancelGestures?.()}};
+ window.addEventListener('pagehide',flush);return{draw,toggle,flush,land,record:id=>records.get(id),cancelGestures(){for(const rec of records.values())rec.cancelGestures?.()}};
 }
 
 // The right/top edges stay fixed while the user pulls the left/bottom corner.

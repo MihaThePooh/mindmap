@@ -184,3 +184,7 @@
 ## Current map search35
 - Search literal text in titles and notes of the selected map, including closed branches. Travel through the root and ancestors, then reveal, scroll and pulse the exact occurrence. Keep saved expansion, camera, note geometry and formatting untouched.
 - Check multiple hits across bold runs and lines, symbols, duplicate text on another map, rapid navigation/cancel, keyboard and cached offline upgrades.
+
+## Keep search results36 (16.12 video)
+- Supersede the prior return on dismissal. On closing a completed result, keep its topic, expanded path, readable editable note and location. Home returns to the root. Preserve custom notebook sizes and the text. Do not commit partial travel.
+- Compare actual element bounds with keyboard open and closed. The global input bottom margin previously raised the field 6px. Both clear and close use the same SVG.

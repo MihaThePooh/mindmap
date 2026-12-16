@@ -1,19 +1,19 @@
-import {createAttachments} from './attachments.js?v=35';
-import {importHubMaps} from './migration.js?v=35';
+import {createAttachments} from './attachments.js?v=36';
+import {importHubMaps} from './migration.js?v=36';
 await importHubMaps();
-import './install.js?v=35';
-import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=35';
-import {createScene,createNotebooks} from './scene.js?v=35';
-import {attachSwipe} from './swipe-sheet.js?v=35';
-import {createCloud} from './cloud.js?v=35';
-import {markdownZip} from './export.js?v=35';
+import './install.js?v=36';
+import {fresh,validate,uid,detachBranch,attachBranch,path,resetPlacement,toggleBranch,resetMapColors,resetMapPlacements,clipboardColor} from './model.js?v=36';
+import {createScene,createNotebooks} from './scene.js?v=36';
+import {attachSwipe} from './swipe-sheet.js?v=36';
+import {createCloud} from './cloud.js?v=36';
+import {markdownZip} from './export.js?v=36';
 const previewNamespace=location.pathname==='/preview/mindmaps-files32/'?'mindmap.files32':location.pathname==='/preview/mindmaps-keyboard31/'?'mindmap.keyboard31':location.pathname==='/preview/mindmaps-editor30/'?'mindmap.editor30':location.pathname==='/preview/mindmaps-tools29/'?'mindmap.tools29':location.pathname==='/preview/mindmaps-cloud28/'?'mindmap.cloud-preview28':null;
 const $=s=>document.querySelector(s),key=previewNamespace?previewNamespace+'.maps':'mindmaps-preview-v1',status=$('#save-status');let data,loadError=false,failedRaw=null,uiReady=false;
 const cloudEnabled=location.pathname==='/mindmap/'||Boolean(previewNamespace);
 const statusText={saved:'Сохранено на сервере',syncing:'Синхронизация…',pending:'На устройстве · отправка…',offline:'Без связи · копия на устройстве',auth:'Войди в хаб · копия на устройстве',local:'Сохранено на устройстве',conflict:'Сохранено · есть копия изменений','local-error':'Не сохранено · скачай копию','metadata-error':'Ошибка синхронизации · скачай копию',rejected:'Сервер не принял копию · скачай JSON'};
-const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!searchRoute&&!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;closeSearch();data=next;history=[];scene.reset();render()}});
+const cloud=createCloud({key,metaKey:previewNamespace?previewNamespace+'.meta':'mindmap.cloud.v1',enabled:cloudEnabled,canSync:()=>!uiReady||(!searchRoute&&!drag&&!scene.busy&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')),onStatus:state=>{status.textContent=statusText[state]+(status.dataset.migration==='pending'?' · перенос из хаба ожидается':'');$('#menu-status small').textContent=statusText[state];$('#status-login').hidden=state!=='auth'},beforeMerge:()=>{if(uiReady&&!notebooks.flush())throw Error('draft_not_persisted')},onData:next=>{if(!uiReady)return;closeSearch(false);data=next;history=[];scene.reset();render()}});
 try{const raw=localStorage.getItem(key);failedRaw=raw;const local=raw?validate(JSON.parse(raw)):null;data=await cloud.start(local)}catch{data=fresh();loadError=true;status.textContent='Ошибка чтения · скачай копию';cloud.stop()}
-export const VERSION=35;$('#version').textContent='Версия '+VERSION;
+export const VERSION=36;$('#version').textContent='Версия '+VERSION;
 let copiedColor=null;
 let keyboardOpen=false,keyboardOwner=null,keyboardShift={x:0,y:0},normalHeight=window.visualViewport?.height||innerHeight,viewportWidth=innerWidth;
 let searchRoute=null;
@@ -279,7 +279,7 @@ document.addEventListener('pointerdown',event=>{
  editor.blur();if(notebooks.flush())cloud.sync(true);
 },{capture:true});
 
-// Search uses a temporary camera and expansion set. Never save a search frame.
+// Travel is temporary. Commit only an explicitly dismissed result.
 const searchForm=$('#map-search'),query=$('#query'),reader=$('#search-note'),results=$('#search-results');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let searchToken=0,hits=[],hitIndex=0,hitCount=0;
@@ -295,13 +295,56 @@ function leaveRoute(){
  delete canvas.dataset.search;
  render(true);
 }
-function closeSearch(){
+function keepSearchPosition(){
+ const route=searchRoute,m=current(),id=route.focus;
+ const topic=$('.node.active').getBoundingClientRect();
+ const note=reader.hidden?null:reader.getBoundingClientRect();
+ const mark=reader.querySelector('mark');
+ const markTop=note&&mark.getBoundingClientRect().top;
+ const scroll=reader.querySelector('div').scrollTop;
+ const hit=route.noteHit;
+ searchToken++;
+ reader.hidden=true;
+ searchRoute=null;
+ canvas.inert=false;
+ delete canvas.dataset.search;
+ clearKeyboardShift();
+ keyboardOwner=null;
+ zoom=1;
+ m.focus=id;
+ m.expanded=[...new Set([...(m.expanded||[]),...route.expanded])];
+ pan={x:0,y:0};
+ scene.recenter();
+ render();
+ const centered=$('.node.active').getBoundingClientRect();
+ pan={x:topic.x-centered.x,y:topic.y-centered.y};
+ if(note){
+  notebooks.land(id,{side:'bottom',w:note.width,h:Math.max(160,note.height),
+   offset:note.left-topic.left,dy:note.top-topic.bottom-18,dx:0,open:true});
+ }
+ render();
+ if(note&&hit){
+  const rec=notebooks.record(id),editor=rec.text;
+  const range=rec.editor.textRange(hit.start,hit.end);
+  editor.scrollTop=scroll;
+  if(range){
+   const bounds=editor.getBoundingClientRect();
+   const y=Math.max(bounds.top,Math.min(bounds.bottom-24,markTop));
+   editor.scrollTop+=range.getBoundingClientRect().top-y;
+   if(globalThis.Highlight&&CSS.highlights)CSS.highlights.set('found-note',new Highlight(range));
+  }
+ }else if(route.titleHit)markTitle(route.titleHit);
+ save();
+}
+function closeSearch(keep=true){
  if(searchForm.hidden)return;
- leaveRoute();
+ if(keep&&searchRoute&&(!reader.hidden||searchRoute.titleHit))keepSearchPosition();
+ else leaveRoute();
  searchForm.hidden=true;
  $('#search-open').hidden=false;
  $('#search-open').setAttribute('aria-expanded','false');
  query.value='';
+ $('#query-clear').hidden=true;
  hits=[];
  results.hidden=true;
 }
@@ -321,7 +364,10 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('pointerdown',e=>{
  if(!searchForm.hidden&&e.target.closest('header'))closeSearch();
 },true);
-query.oninput=()=>{leaveRoute();results.hidden=true;hits=[]};
+query.oninput=()=>{leaveRoute();results.hidden=true;hits=[];$('#query-clear').hidden=!query.value};
+$('#query-clear').onpointerdown=e=>e.preventDefault();
+$('#query-clear').onclick=()=>{query.value='';query.oninput();query.focus({preventScroll:true})};
+document.addEventListener('pointerdown',()=>CSS.highlights?.delete('found-note'),true);
 searchForm.onsubmit=e=>{
  e.preventDefault();
  const term=query.value.trim();
@@ -435,6 +481,7 @@ async function visitHit(index,restart=false){
   if(!active())return;
  }
  const lastScroll=reader.querySelector('div').scrollTop;
+ route.noteHit=hit;
  const {body,mark}=readHit(hit);
  if(sameNote)body.scrollTop=lastScroll;
  if(!sameNote){body.scrollTop=0;await pause(260)}

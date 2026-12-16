@@ -1,7 +1,7 @@
 // Only this app's namespace is owned here; the hub has its own cache and worker.
-const CACHE='mindmap-v35';
+const CACHE='mindmap-v36';
 const ROOT=new URL('./',self.location.href);
-const SHELL=['./','style.css?v=35','attachments.js?v=35','app.js?v=35','cloud.js?v=35','export.js?v=35','model.js?v=35','scene.js?v=35','notebook-editor.js?v=35','tree-layout.js?v=35','migration.js?v=35','swipe-sheet.js?v=35','install.js?v=35','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/splash-any-1536-v16.png','icons/icon.svg','icons/icon-any-1024-v14.png','icons/icon-maskable-1024-v14.png'];
+const SHELL=['./','style.css?v=36','attachments.js?v=36','app.js?v=36','cloud.js?v=36','export.js?v=36','model.js?v=36','scene.js?v=36','notebook-editor.js?v=36','tree-layout.js?v=36','migration.js?v=36','swipe-sheet.js?v=36','install.js?v=36','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/splash-any-1536-v16.png','icons/icon.svg','icons/icon-any-1024-v14.png','icons/icon-maskable-1024-v14.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(p=>new URL(p,ROOT).href))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mindmap-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
