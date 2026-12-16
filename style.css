@@ -203,7 +203,7 @@ input,textarea,#note-body{user-select:text;-webkit-user-select:text}
 .notebook .notebook-editor{display:block;position:relative;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .notebook-editor>div{min-height:1.5em}.notebook-editor strong{font-weight:700}
 .notebook-editor[data-empty=true]::before{content:attr(data-placeholder);position:absolute;left:12px;top:8px;color:#85928d;pointer-events:none}
-.notebook-tools .notebook-bold{margin-right:auto;font:bold 20px/1 Georgia,serif;color:#426b58}
+.notebook-tools .notebook-bold,.note-size>button{font:bold 20px/1 Georgia,serif;color:#426b58}
 .notebook-bold[aria-pressed=true]{background:#e8eee8}
 
 /* Android may pan the visual viewport to reveal a contenteditable caret.
@@ -250,9 +250,8 @@ body:has(#map-search:not([hidden])) .canvas-tools,#canvas[data-search] #notebook
 @keyframes search-flash{50%{background:#ffad32;box-shadow:0 0 0 3px #ffad3255}}
 @media(prefers-reduced-motion:reduce){#search-note:not([hidden]),#search-note.pulse mark,.node-title mark{animation:none}}
 
-.notebook-tools .notebook-bold{margin-right:0}
+.notebook-tools .note-size>button{padding:0;letter-spacing:-1px}
 .note-size{margin-right:auto;flex-shrink:0}
-.note-size>button{font:600 16px Georgia,serif;color:#426b58}
 .note-size>button[aria-expanded=true]{background:#e8eee8}
 .size-menu:not([hidden]){position:absolute;z-index:3;top:42px;left:8px;display:flex;align-items:center;padding:4px;background:#fcfdf9;border:1px solid #aec5b6;border-radius:12px;box-shadow:0 4px 14px #203b2824}
 .size-menu button{width:40px;height:38px;background:#edf3ee;font:22px/1 system-ui;color:#31644e}
