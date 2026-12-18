@@ -188,3 +188,6 @@
 ## Keep search results36 (16.12 video)
 - Supersede the prior return on dismissal. On closing a completed result, keep its topic, expanded path, readable editable note and location. Home returns to the root. Preserve custom notebook sizes and the text. Do not commit partial travel.
 - Compare actual element bounds with keyboard open and closed. The global input bottom margin previously raised the field 6px. Both clear and close use the same SVG.
+
+## Stable branch layout38 (18.12 video)
+- Reproduce manual sibling rearrangement at reduced zoom, toggle an adjacent multi-child topic twice, then reload. Compare centers relative to each other during and after transitions. Camera travel is allowed. Version37 incorrectly used visible leaf counts for manual placement origins.

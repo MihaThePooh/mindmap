@@ -11,3 +11,15 @@ test('expanded IDs are validated and survive JSON round trips',()=>{const data=f
 test('a manually moved root branch opens outward from its actual position',()=>{const m=fresh().maps[0];m.focus='tech';m.treePositions={root:{tech:{x:-1.5,y:.9}}};const l=treeLayout(m,390);for(const id of ['mig','tig','mma','laser'])assert.ok(l.poses.get(id).x<l.poses.get('tech').x)});
 test('all explicitly expanded sectors fit without overlapping default circles',()=>{for(const width of [320,390,900]){const m=fresh().maps[0];m.expanded=m.nodes.map(n=>n.id);const l=treeLayout(m,width),points=[...l.poses];assert.equal(points.length,m.nodes.length);for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){const [a,p]=points[i],[b,q]=points[j];assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=l.size+8,JSON.stringify({width,a,b,p,q}))}}});
 test('collapsed focused topics stay visible without forcing their children open',()=>{const m=fresh().maps[0];m.focus='docs';m.expanded=['root'];const l=treeLayout(m,390);assert.ok(l.poses.has('docs'));assert.ok(!l.poses.has('gost'));m.focus='electrodes';m.expanded=['root'];const deep=treeLayout(m,390);assert.ok(deep.poses.has('electrodes'));assert.ok(!deep.poses.has('coating'))});
+test('dragged siblings keep their positions as another branch toggles and after reload',()=>{
+ for(const width of [320,390,900]){
+  const m=fresh().maps[0];
+  m.focus='mma';m.expanded=['root','tech'];m.placements={mig:{x:.4,y:-.2},mma:{x:-.4,y:.2}};
+  const before=treeLayout(m,width);
+  for(const children of [['mma'],['mma','electrodes'],[],['mma']]){
+   m.expanded=['root','tech',...children];
+   const after=treeLayout(JSON.parse(JSON.stringify(m)),width);
+   for(const [key,p] of before.poses)assert.deepEqual(after.poses.get(key),p);
+  }
+ }
+});

@@ -1,6 +1,6 @@
-import {createNoteEditor} from './notebook-editor.js?v=37';
-import {manualPlacements,topicInk} from './model.js?v=37';
-import {treeLayout} from './tree-layout.js?v=37';
+import {createNoteEditor} from './notebook-editor.js?v=38';
+import {manualPlacements,topicInk} from './model.js?v=38';
+import {treeLayout} from './tree-layout.js?v=38';
 // One camera transforms a tidy, deliberately expanded tree. Pan and zoom never
 // change its layout or circle sizes relative to one another.
 export function createScene({getMap,bindNode,element,onFrame,getLayoutHeight}){
